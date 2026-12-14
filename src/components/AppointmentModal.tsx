@@ -20,6 +20,7 @@ import {
   getEndTime,
   getRemainingBalance,
 } from '../lib/scheduleUtils';
+import { useGlassDialog } from './GlassDialogContext';
 import type {
   Appointment,
   AppointmentPhoto,
@@ -67,6 +68,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
   onDeletePhoto,
   onQuickAddNailType,
 }) => {
+  const { confirm } = useGlassDialog();
   const activeNailTypes = useMemo(
     () => nailTypes.filter((n) => n.isActive),
     [nailTypes]
@@ -266,7 +268,14 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
 
   const handleDelete = async () => {
     if (!editingAppointment || !onDeleteAppointment) return;
-    if (!window.confirm('¿Eliminar esta cita permanentemente?')) return;
+    const ok = await confirm({
+      title: 'Eliminar cita',
+      message: '¿Seguro que quieres eliminar esta cita permanentemente?',
+      confirmLabel: 'Sí, eliminar',
+      cancelLabel: 'Cancelar',
+      tone: 'danger',
+    });
+    if (!ok) return;
     setSaving(true);
     try {
       await onDeleteAppointment(editingAppointment.id);
@@ -277,12 +286,22 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#2C221E]/45 backdrop-blur-xs sm:items-center sm:p-4">
-      <div className="relative flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl bg-[#FAF6F2] shadow-2xl sm:rounded-3xl border border-[#E8DDD3]">
+    <div
+      onClick={onClose}
+      className="glass-backdrop fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="glass-tahoe relative flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-[34px] sm:rounded-[34px]"
+      >
+        {/* Ambient pastel glow inside glass */}
+        <div className="pointer-events-none absolute -top-16 -right-12 h-44 w-44 rounded-full bg-[#E8B8BC]/35 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-16 -left-12 h-44 w-44 rounded-full bg-[#E6CBA4]/30 blur-3xl" />
+
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#E8DDD3] bg-white/80 px-5 py-4 backdrop-blur-sm">
+        <div className="glass-tahoe-header relative z-10 flex items-center justify-between px-5 py-4">
           <div>
-            <p className="text-[11px] font-semibold tracking-[0.18em] text-[#C88A8E] uppercase">
+            <p className="text-[11px] font-semibold tracking-[0.18em] text-[#B87C81] uppercase">
               CORA — Nailsoffice
             </p>
             <h2 className="font-editorial text-2xl font-semibold text-[#2C221E]">
@@ -292,7 +311,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F3ECE4] text-[#7A6B65] transition hover:bg-[#E8DDD3] hover:text-[#2C221E]"
+            className="glass-tahoe-pill flex h-9 w-9 items-center justify-center rounded-full text-[#7A6B65] transition hover:text-[#2C221E]"
             aria-label="Cerrar"
           >
             <X className="h-5 w-5" />
@@ -300,16 +319,16 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
         </div>
 
         {/* Scrollable Form */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
+        <form onSubmit={handleSubmit} className="relative z-10 flex-1 overflow-y-auto px-5 py-4 space-y-4">
           {errorMsg && (
-            <div className="flex items-start gap-2.5 rounded-2xl border border-[#D98282] bg-[#FDF1F1] px-4 py-3 text-sm text-[#8F3A3A]">
+            <div className="flex items-start gap-2.5 rounded-2xl border border-[#E6A4A8] bg-[#FDF1F1]/85 px-4 py-3 text-sm text-[#8F3A3A] backdrop-blur-md">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{errorMsg}</span>
             </div>
           )}
 
           {/* Client Section */}
-          <div className="rounded-2xl border border-[#E8DDD3] bg-white p-4 space-y-3">
+          <div className="glass-tahoe-card rounded-3xl p-4 space-y-3">
             <div className="flex items-center justify-between">
               <label className="text-xs font-semibold tracking-wider text-[#7A6B65] uppercase">
                 Clienta
@@ -391,7 +410,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
           </div>
 
           {/* Date, Time & Duration Block */}
-          <div className="rounded-2xl border border-[#E8DDD3] bg-white p-4 space-y-3.5">
+          <div className="glass-tahoe-card rounded-3xl p-4 space-y-3.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-semibold tracking-wider text-[#7A6B65] uppercase">
                 Bloque de Cita (Exclusivo)
@@ -518,7 +537,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
           </div>
 
           {/* Nail Type / Service */}
-          <div className="rounded-2xl border border-[#E8DDD3] bg-white p-4 space-y-3">
+          <div className="glass-tahoe-card rounded-3xl p-4 space-y-3">
             <div className="flex items-center justify-between">
               <label className="text-xs font-semibold tracking-wider text-[#7A6B65] uppercase">
                 Tipo de Uñas / Servicio
@@ -714,7 +733,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
           </div>
 
           {/* Design Notes & Reference Photos */}
-          <div className="rounded-2xl border border-[#E8DDD3] bg-white p-4 space-y-3.5">
+          <div className="glass-tahoe-card rounded-3xl p-4 space-y-3.5">
             <div>
               <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold tracking-wider text-[#7A6B65] uppercase">
                 <Sparkles className="h-3.5 w-3.5 text-[#C9A46B]" />
@@ -821,13 +840,13 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
         </form>
 
         {/* Footer Actions */}
-        <div className="flex items-center justify-between gap-3 border-t border-[#E8DDD3] bg-white px-5 py-3.5 pb-safe">
+        <div className="glass-tahoe-footer relative z-10 flex items-center justify-between gap-3 px-5 py-3.5 pb-safe">
           {editingAppointment && onDeleteAppointment ? (
             <button
               type="button"
               onClick={handleDelete}
               disabled={saving}
-              className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-[#A65353] transition hover:bg-[#FDF1F1]"
+              className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2.5 text-xs font-semibold text-[#A65353] transition hover:bg-[#FDF1F1]/80"
             >
               <Trash2 className="h-4 w-4" />
               Eliminar
@@ -840,7 +859,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl px-4 py-2.5 text-xs font-semibold text-[#7A6B65] hover:bg-[#F3ECE4]"
+              className="glass-tahoe-pill rounded-full px-4 py-2.5 text-xs font-semibold text-[#5E4F49] transition active:scale-[0.98]"
             >
               Cancelar
             </button>
@@ -848,7 +867,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
               type="button"
               onClick={handleSubmit}
               disabled={saving || conflict.hasConflict}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#2C221E] px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#42342E] disabled:cursor-not-allowed disabled:opacity-45"
+              className="glass-tahoe-primary inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold text-white transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
             >
               <Check className="h-4 w-4" />
               {saving
@@ -865,12 +884,12 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
       {lightboxUrl && (
         <div
           onClick={() => setLightboxUrl(null)}
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/85 p-4"
+          className="glass-backdrop fixed inset-0 z-[60] flex items-center justify-center p-4"
         >
           <img
             src={lightboxUrl}
             alt="Vista ampliada"
-            className="max-h-[88dvh] max-w-full rounded-2xl object-contain"
+            className="max-h-[88dvh] max-w-full rounded-3xl border border-white/60 object-contain shadow-2xl"
           />
         </div>
       )}

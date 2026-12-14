@@ -26,6 +26,7 @@ import {
   getStatusBadgeStyle,
   getStatusLabel,
 } from '../lib/scheduleUtils';
+import { useGlassDialog } from './GlassDialogContext';
 import type { Appointment, AppointmentPhoto, Client } from '../types';
 
 interface ClientsViewProps {
@@ -55,6 +56,7 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
   onNewAppointmentForClient,
   onEditAppointment,
 }) => {
+  const { confirm } = useGlassDialog();
   const [search, setSearch] = useState('');
   const [showClientModal, setShowClientModal] = useState(false);
   const [editingClient, setEditingClient] = useState<Client | null>(null);
@@ -149,13 +151,14 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
   };
 
   const handleDelete = async (client: Client) => {
-    if (
-      !window.confirm(
-        `¿Eliminar el expediente de ${client.name} junto con sus citas y fotos?`
-      )
-    ) {
-      return;
-    }
+    const ok = await confirm({
+      title: 'Eliminar expediente',
+      message: `¿Seguro que deseas eliminar a ${client.name} junto con todas sus citas y fotos de referencia?`,
+      confirmLabel: 'Sí, eliminar',
+      cancelLabel: 'Cancelar',
+      tone: 'danger',
+    });
+    if (!ok) return;
     await onDeleteClient(client.id);
     onSelectClient(null);
   };
@@ -301,9 +304,16 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
                   />
                   <button
                     type="button"
-                    onClick={() => {
-                      if (window.confirm('¿Eliminar esta foto de referencia?')) {
-                        onDeletePhoto(photo);
+                    onClick={async () => {
+                      const ok = await confirm({
+                        title: 'Eliminar foto',
+                        message: '¿Deseas quitar esta foto de referencia de la galería?',
+                        confirmLabel: 'Eliminar',
+                        cancelLabel: 'Cancelar',
+                        tone: 'danger',
+                      });
+                      if (ok) {
+                        await onDeletePhoto(photo);
                       }
                     }}
                     className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-[#2C221E]/75 text-white transition hover:bg-[#A65353]"
@@ -427,12 +437,12 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
         {lightboxUrl && (
           <div
             onClick={() => setLightboxUrl(null)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
+            className="glass-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
           >
             <img
               src={lightboxUrl}
               alt="Referencia ampliada"
-              className="max-h-[88dvh] max-w-full rounded-2xl object-contain"
+              className="max-h-[88dvh] max-w-full rounded-3xl border border-white/60 object-contain shadow-2xl"
             />
           </div>
         )}
@@ -648,84 +658,100 @@ const ClientFormModal: React.FC<ClientFormModalProps> = ({
   onClose,
   onSubmit,
 }) => (
-  <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#2C221E]/45 backdrop-blur-xs sm:items-center sm:p-4">
-    <div className="w-full max-w-md overflow-hidden rounded-t-3xl border border-[#E8DDD3] bg-[#FAF6F2] shadow-2xl sm:rounded-3xl">
-      <div className="flex items-center justify-between border-b border-[#E8DDD3] bg-white px-5 py-4">
-        <h3 className="font-editorial text-2xl font-semibold text-[#2C221E]">
-          {editingClient ? 'Editar Expediente' : 'Nueva Clienta'}
-        </h3>
+  <div
+    onClick={onClose}
+    className="glass-backdrop fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4"
+  >
+    <div
+      onClick={(e) => e.stopPropagation()}
+      className="glass-tahoe relative w-full max-w-md overflow-hidden rounded-t-[34px] sm:rounded-[34px]"
+    >
+      <div className="pointer-events-none absolute -top-14 -right-10 h-36 w-36 rounded-full bg-[#E8B8BC]/35 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-14 -left-10 h-36 w-36 rounded-full bg-[#E6CBA4]/30 blur-3xl" />
+
+      <div className="glass-tahoe-header relative z-10 flex items-center justify-between px-5 py-4">
+        <div>
+          <p className="text-[10px] font-semibold tracking-[0.2em] text-[#B87C81] uppercase">
+            CORA — Nailsoffice
+          </p>
+          <h3 className="font-editorial text-2xl font-semibold text-[#2C221E]">
+            {editingClient ? 'Editar Expediente' : 'Nueva Clienta'}
+          </h3>
+        </div>
         <button
           type="button"
           onClick={onClose}
-          className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F3ECE4] text-[#7A6B65]"
+          className="glass-tahoe-pill flex h-8 w-8 items-center justify-center rounded-full text-[#7A6B65] hover:text-[#2C221E]"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
-      <form onSubmit={onSubmit} className="space-y-3.5 p-5 pb-safe">
-        <div>
-          <label className="mb-1 block text-xs font-semibold text-[#7A6B65]">
-            Nombre completo *
-          </label>
-          <input
-            type="text"
-            required
-            value={name}
-            onChange={(e) => onChangeName(e.target.value)}
-            placeholder="Ej. Valeria Mendoza"
-            className="w-full rounded-xl border border-[#E8DDD3] bg-white px-3.5 py-2.5 text-sm focus:border-[#C88A8E] focus:outline-none"
-          />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
+      <form onSubmit={onSubmit} className="relative z-10 space-y-3.5 p-5 pb-safe">
+        <div className="glass-tahoe-card space-y-3.5 rounded-3xl p-4">
           <div>
             <label className="mb-1 block text-xs font-semibold text-[#7A6B65]">
-              WhatsApp / Teléfono
-            </label>
-            <input
-              type="tel"
-              value={phone}
-              onChange={(e) => onChangePhone(e.target.value)}
-              placeholder="55 1234 5678"
-              className="w-full rounded-xl border border-[#E8DDD3] bg-white px-3.5 py-2.5 text-sm focus:border-[#C88A8E] focus:outline-none"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-[#7A6B65]">
-              Instagram
+              Nombre completo *
             </label>
             <input
               type="text"
-              value={instagram}
-              onChange={(e) => onChangeInstagram(e.target.value)}
-              placeholder="@usuario"
-              className="w-full rounded-xl border border-[#E8DDD3] bg-white px-3.5 py-2.5 text-sm focus:border-[#C88A8E] focus:outline-none"
+              required
+              value={name}
+              onChange={(e) => onChangeName(e.target.value)}
+              placeholder="Ej. Valeria Mendoza"
+              className="w-full rounded-2xl border border-white/80 bg-white/75 px-3.5 py-2.5 text-sm text-[#2C221E] focus:border-[#C88A8E] focus:bg-white focus:outline-none"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#7A6B65]">
+                WhatsApp / Teléfono
+              </label>
+              <input
+                type="tel"
+                value={phone}
+                onChange={(e) => onChangePhone(e.target.value)}
+                placeholder="55 1234 5678"
+                className="w-full rounded-2xl border border-white/80 bg-white/75 px-3.5 py-2.5 text-sm text-[#2C221E] focus:border-[#C88A8E] focus:bg-white focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#7A6B65]">
+                Instagram
+              </label>
+              <input
+                type="text"
+                value={instagram}
+                onChange={(e) => onChangeInstagram(e.target.value)}
+                placeholder="@usuario"
+                className="w-full rounded-2xl border border-white/80 bg-white/75 px-3.5 py-2.5 text-sm text-[#2C221E] focus:border-[#C88A8E] focus:bg-white focus:outline-none"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-[#7A6B65]">
+              Notas del expediente
+            </label>
+            <textarea
+              rows={3}
+              value={notes}
+              onChange={(e) => onChangeNotes(e.target.value)}
+              placeholder="Forma favorita, largo habitual, sensibilidad en cutícula, tonos preferidos..."
+              className="w-full rounded-2xl border border-white/80 bg-white/75 px-3.5 py-2.5 text-sm text-[#2C221E] focus:border-[#C88A8E] focus:bg-white focus:outline-none"
             />
           </div>
         </div>
-        <div>
-          <label className="mb-1 block text-xs font-semibold text-[#7A6B65]">
-            Notas del expediente
-          </label>
-          <textarea
-            rows={3}
-            value={notes}
-            onChange={(e) => onChangeNotes(e.target.value)}
-            placeholder="Forma favorita, largo habitual, sensibilidad en cutícula, tonos preferidos..."
-            className="w-full rounded-xl border border-[#E8DDD3] bg-white px-3.5 py-2.5 text-sm focus:border-[#C88A8E] focus:outline-none"
-          />
-        </div>
-        <div className="flex justify-end gap-2 pt-2">
+        <div className="flex justify-end gap-2.5 pt-1">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl px-4 py-2.5 text-xs font-semibold text-[#7A6B65] hover:bg-[#E8DDD3]"
+            className="glass-tahoe-pill rounded-full px-4 py-2.5 text-xs font-semibold text-[#5E4F49] transition active:scale-[0.98]"
           >
             Cancelar
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="rounded-xl bg-[#2C221E] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#42342E] disabled:opacity-50"
+            className="glass-tahoe-primary rounded-full px-5 py-2.5 text-xs font-semibold text-white transition active:scale-[0.98] disabled:opacity-50"
           >
             {saving ? 'Guardando...' : 'Guardar'}
           </button>

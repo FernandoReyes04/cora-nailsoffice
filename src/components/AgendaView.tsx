@@ -40,6 +40,7 @@ import {
   minutesToTime,
   timeToMinutes,
 } from '../lib/scheduleUtils';
+import { useGlassDialog } from './GlassDialogContext';
 import type {
   Appointment,
   AppointmentPhoto,
@@ -72,6 +73,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
   onCompleteAppointment,
   onOpenClientRecord,
 }) => {
+  const { confirm } = useGlassDialog();
   const [viewMode, setViewMode] = useState<'week' | 'month'>('week');
   const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
 
@@ -433,14 +435,17 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={(e) => {
+                    onClick={async (e) => {
                       e.stopPropagation();
-                      if (
-                        window.confirm(
-                          `¿Eliminar la cita de ${client?.name ?? 'esta clienta'}?`
-                        )
-                      ) {
-                        onDeleteAppointment(appt.id);
+                      const ok = await confirm({
+                        title: 'Eliminar cita',
+                        message: `¿Deseas eliminar la cita de ${client?.name ?? 'esta clienta'}? Esta acción liberará el horario.`,
+                        confirmLabel: 'Sí, eliminar',
+                        cancelLabel: 'Cancelar',
+                        tone: 'danger',
+                      });
+                      if (ok) {
+                        await onDeleteAppointment(appt.id);
                       }
                     }}
                     className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-[#A65353] transition hover:bg-[#FDF1F1]"

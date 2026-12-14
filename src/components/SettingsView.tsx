@@ -16,6 +16,7 @@ import {
   resetLocalDemoData,
 } from '../lib/repository';
 import { formatCurrency, formatDuration } from '../lib/scheduleUtils';
+import { useGlassDialog } from './GlassDialogContext';
 import type { NailType } from '../types';
 
 interface SettingsViewProps {
@@ -44,6 +45,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onDeleteNailType,
   onReloadAll,
 }) => {
+  const { confirm, alert } = useGlassDialog();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [durationMin, setDurationMin] = useState(150);
@@ -88,19 +90,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   const handleResetDemo = async () => {
-    if (!window.confirm('¿Restaurar los datos de ejemplo?')) return;
+    const ok = await confirm({
+      title: 'Restaurar datos demo',
+      message: 'Se reemplazarán los datos actuales por los ejemplos iniciales de CORA Nailsoffice.',
+      confirmLabel: 'Restaurar',
+      cancelLabel: 'Cancelar',
+      tone: 'primary',
+    });
+    if (!ok) return;
     resetLocalDemoData();
     await onReloadAll();
   };
 
   const handleClearAll = async () => {
-    if (
-      !window.confirm(
-        '¿Vaciar todas las clientas, citas, fotos y seguimientos para empezar desde cero? (Tu catálogo de tipos de uñas se conservará).'
-      )
-    ) {
-      return;
-    }
+    const ok = await confirm({
+      title: 'Empezar en blanco',
+      message:
+        'Se vaciarán todas las clientas, citas y fotos locales para iniciar desde cero. Tu catálogo de tipos de uñas se conservará.',
+      confirmLabel: 'Sí, vaciar todo',
+      cancelLabel: 'Cancelar',
+      tone: 'danger',
+    });
+    if (!ok) return;
     clearAllLocalData();
     await onReloadAll();
   };
@@ -124,9 +135,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       importLocalDataJson(text);
       await onReloadAll();
     } catch (err) {
-      window.alert(
-        err instanceof Error ? err.message : 'No se pudo importar el respaldo.'
-      );
+      await alert({
+        title: 'Archivo no válido',
+        message:
+          err instanceof Error ? err.message : 'No se pudo importar el respaldo.',
+      });
     } finally {
       e.target.value = '';
     }
@@ -270,9 +283,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    if (window.confirm(`¿Eliminar "${nt.name}" del catálogo?`)) {
-                      onDeleteNailType(nt.id);
+                  onClick={async () => {
+                    const ok = await confirm({
+                      title: 'Eliminar servicio',
+                      message: `¿Seguro que deseas eliminar "${nt.name}" de tu catálogo de tipos de uñas?`,
+                      confirmLabel: 'Eliminar',
+                      cancelLabel: 'Cancelar',
+                      tone: 'danger',
+                    });
+                    if (ok) {
+                      await onDeleteNailType(nt.id);
                     }
                   }}
                   className="rounded-lg p-2 text-[#A65353] transition hover:bg-[#FDF1F1]"

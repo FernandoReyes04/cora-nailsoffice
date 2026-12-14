@@ -458,8 +458,11 @@ export function App() {
 
       {/* ==================== TOAST NOTIFICATION ==================== */}
       {toast && (
-        <div className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-full bg-[#2C221E] px-5 py-2.5 text-xs font-semibold text-[#FAF6F2] shadow-lg md:bottom-6">
-          {toast}
+        <div className="glass-tahoe-toast fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-full px-5 py-2.5 text-xs font-semibold text-[#2C221E] md:bottom-6">
+          <span className="inline-flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full bg-[#C88A8E]" />
+            {toast}
+          </span>
         </div>
       )}
     </div>
