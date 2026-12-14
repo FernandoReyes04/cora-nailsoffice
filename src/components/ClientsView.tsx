@@ -660,11 +660,11 @@ const ClientFormModal: React.FC<ClientFormModalProps> = ({
 }) => (
   <div
     onClick={onClose}
-    className="glass-backdrop fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4"
+    className="glass-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 pt-safe pb-safe sm:p-6"
   >
     <div
       onClick={(e) => e.stopPropagation()}
-      className="glass-tahoe relative w-full max-w-md overflow-hidden rounded-t-[34px] sm:rounded-[34px]"
+      className="glass-tahoe relative max-h-[86dvh] w-full max-w-md overflow-y-auto rounded-[30px] sm:rounded-[34px]"
     >
       <div className="pointer-events-none absolute -top-14 -right-10 h-36 w-36 rounded-full bg-[#E8B8BC]/35 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-14 -left-10 h-36 w-36 rounded-full bg-[#E6CBA4]/30 blur-3xl" />
@@ -686,7 +686,7 @@ const ClientFormModal: React.FC<ClientFormModalProps> = ({
           <X className="h-4 w-4" />
         </button>
       </div>
-      <form onSubmit={onSubmit} className="relative z-10 space-y-3.5 p-5 pb-safe">
+      <form onSubmit={onSubmit} className="relative z-10 space-y-3.5 p-4 sm:p-5">
         <div className="glass-tahoe-card space-y-3.5 rounded-3xl p-4">
           <div>
             <label className="mb-1 block text-xs font-semibold text-[#7A6B65]">
