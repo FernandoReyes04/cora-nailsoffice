@@ -19,6 +19,7 @@ import {
   saveAppointment,
   saveClient,
   saveNailType,
+  updateClientFollowUp,
   uploadAppointmentPhoto,
 } from './lib/repository';
 import { AgendaView } from './components/AgendaView';
@@ -209,6 +210,34 @@ export function App() {
     showToast('Nota de seguimiento eliminada');
   };
 
+  const handleUpdateFollowUp = async (
+    id: string,
+    updates: Pick<ClientFollowUp, 'note' | 'type' | 'date'>
+  ) => {
+    const updated = await updateClientFollowUp(id, updates);
+    setFollowUps((prev) => prev.map((f) => (f.id === id ? updated : f)));
+    showToast('Nota de seguimiento actualizada');
+  };
+
+  const handleQuickCompleteAppointment = async (appt: Appointment) => {
+    const saved = await saveAppointment({
+      id: appt.id,
+      clientId: appt.clientId,
+      nailTypeId: appt.nailTypeId,
+      nailTypeName: appt.nailTypeName,
+      date: appt.date,
+      startTime: appt.startTime,
+      durationMin: appt.durationMin,
+      price: appt.price,
+      depositPaid: appt.depositPaid,
+      depositAmount: appt.depositAmount,
+      status: 'completed',
+      designNotes: appt.designNotes,
+    });
+    setAppointments((prev) => prev.map((a) => (a.id === saved.id ? saved : a)));
+    showToast('Cita marcada como liquidada');
+  };
+
   const handleSaveNailType = async (
     payload: Omit<NailType, 'id' | 'createdAt'> & { id?: string }
   ) => {
@@ -360,6 +389,8 @@ export function App() {
                     openNewAppointment(date, startTime)
                   }
                   onEditAppointment={openEditAppointment}
+                  onDeleteAppointment={handleDeleteAppointment}
+                  onCompleteAppointment={handleQuickCompleteAppointment}
                   onOpenClientRecord={openClientRecord}
                 />
               )}
@@ -375,7 +406,9 @@ export function App() {
                   onSaveClient={handleSaveClient}
                   onDeleteClient={handleDeleteClient}
                   onAddFollowUp={handleAddFollowUp}
+                  onUpdateFollowUp={handleUpdateFollowUp}
                   onDeleteFollowUp={handleDeleteFollowUp}
+                  onDeletePhoto={handleDeletePhoto}
                   onNewAppointmentForClient={(cid) =>
                     openNewAppointment(format(new Date(), 'yyyy-MM-dd'), '10:00', cid)
                   }

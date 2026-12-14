@@ -48,7 +48,12 @@ interface ClientsViewProps {
   ) => Promise<Client>;
   onDeleteClient: (id: string) => Promise<void>;
   onAddFollowUp: (payload: Omit<ClientFollowUp, 'id' | 'createdAt'>) => Promise<void>;
+  onUpdateFollowUp: (
+    id: string,
+    updates: Pick<ClientFollowUp, 'note' | 'type' | 'date'>
+  ) => Promise<void>;
   onDeleteFollowUp: (id: string) => Promise<void>;
+  onDeletePhoto: (photo: AppointmentPhoto) => Promise<void>;
   onNewAppointmentForClient: (clientId: string) => void;
   onEditAppointment: (appointment: Appointment) => void;
 }
@@ -70,7 +75,9 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
   onSaveClient,
   onDeleteClient,
   onAddFollowUp,
+  onUpdateFollowUp,
   onDeleteFollowUp,
+  onDeletePhoto,
   onNewAppointmentForClient,
   onEditAppointment,
 }) => {
@@ -88,6 +95,8 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
   // Follow-up form state
   const [followUpNote, setFollowUpNote] = useState('');
   const [followUpType, setFollowUpType] = useState<FollowUpType>('general');
+  const [editingFollowUpId, setEditingFollowUpId] = useState<string | null>(null);
+  const [editingFollowUpDate, setEditingFollowUpDate] = useState<string>('');
   const [savingFollowUp, setSavingFollowUp] = useState(false);
 
   const selectedClient = useMemo(
@@ -240,16 +249,33 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
     if (!followUpNote.trim()) return;
     setSavingFollowUp(true);
     try {
-      await onAddFollowUp({
-        clientId: client.id,
-        date: format(new Date(), 'yyyy-MM-dd'),
-        type: followUpType,
-        note: followUpNote.trim(),
-      });
+      if (editingFollowUpId) {
+        await onUpdateFollowUp(editingFollowUpId, {
+          date: editingFollowUpDate || format(new Date(), 'yyyy-MM-dd'),
+          type: followUpType,
+          note: followUpNote.trim(),
+        });
+        setEditingFollowUpId(null);
+        setEditingFollowUpDate('');
+      } else {
+        await onAddFollowUp({
+          clientId: client.id,
+          date: format(new Date(), 'yyyy-MM-dd'),
+          type: followUpType,
+          note: followUpNote.trim(),
+        });
+      }
       setFollowUpNote('');
     } finally {
       setSavingFollowUp(false);
     }
+  };
+
+  const startEditFollowUp = (fu: ClientFollowUp) => {
+    setEditingFollowUpId(fu.id);
+    setEditingFollowUpDate(fu.date);
+    setFollowUpType(fu.type);
+    setFollowUpNote(fu.note);
   };
 
   // ==================== CLIENT DETAIL (EXPEDIENTE) ====================
@@ -500,8 +526,21 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
                 className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#2C221E] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#42342E] disabled:opacity-45"
               >
                 <Plus className="h-3.5 w-3.5" />
-                Agregar
+                {editingFollowUpId ? 'Actualizar' : 'Agregar'}
               </button>
+              {editingFollowUpId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingFollowUpId(null);
+                    setEditingFollowUpDate('');
+                    setFollowUpNote('');
+                  }}
+                  className="rounded-xl border border-[#E8DDD3] px-3 py-2.5 text-xs font-semibold text-[#7A6B65] hover:bg-[#F3ECE4]"
+                >
+                  Cancelar
+                </button>
+              )}
             </div>
           </form>
 
@@ -530,14 +569,24 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
                     </div>
                     <p className="mt-1 text-xs text-[#2C221E]">{fu.note}</p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onDeleteFollowUp(fu.id)}
-                    className="shrink-0 rounded-lg p-1 text-[#9E8F88] transition hover:bg-[#FDF1F1] hover:text-[#A65353]"
-                    aria-label="Eliminar nota"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => startEditFollowUp(fu)}
+                      className="rounded-lg p-1 text-[#9E8F88] transition hover:bg-[#F3ECE4] hover:text-[#2C221E]"
+                      aria-label="Editar nota"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteFollowUp(fu.id)}
+                      className="rounded-lg p-1 text-[#9E8F88] transition hover:bg-[#FDF1F1] hover:text-[#A65353]"
+                      aria-label="Eliminar nota"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -560,18 +609,29 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
           ) : (
             <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-5">
               {clientPhotos.map((photo) => (
-                <button
+                <div
                   key={photo.id}
-                  type="button"
-                  onClick={() => setLightboxUrl(photo.url)}
-                  className="aspect-square overflow-hidden rounded-2xl border border-[#E8DDD3] bg-[#F3ECE4] transition hover:opacity-90"
+                  className="group relative aspect-square overflow-hidden rounded-2xl border border-[#E8DDD3] bg-[#F3ECE4]"
                 >
                   <img
                     src={photo.url}
                     alt="Referencia de uñas"
-                    className="h-full w-full object-cover"
+                    onClick={() => setLightboxUrl(photo.url)}
+                    className="h-full w-full cursor-pointer object-cover transition hover:opacity-90"
                   />
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (window.confirm('¿Eliminar esta foto de referencia?')) {
+                        onDeletePhoto(photo);
+                      }
+                    }}
+                    className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-[#2C221E]/75 text-white transition hover:bg-[#A65353]"
+                    aria-label="Eliminar foto"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               ))}
             </div>
           )}
@@ -795,71 +855,109 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
           {filteredClients.map((client) => {
             const stats = clientStatsMap.get(client.id);
             return (
-              <button
+              <div
                 key={client.id}
-                type="button"
                 onClick={() => onSelectClient(client.id)}
-                className="flex items-start gap-3.5 rounded-2xl border border-[#E8DDD3] bg-white p-4 text-left shadow-2xs transition hover:border-[#C88A8E] hover:shadow-sm"
+                className="flex cursor-pointer flex-col justify-between gap-3 rounded-2xl border border-[#E8DDD3] bg-white p-4 text-left shadow-2xs transition hover:border-[#C88A8E] hover:shadow-sm"
               >
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#F7EAEB] font-editorial text-xl font-bold text-[#A6656A]">
-                  {client.name.charAt(0).toUpperCase()}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="truncate text-sm font-bold text-[#2C221E]">
-                      {client.name}
-                    </h3>
-                    <span className="shrink-0 text-xs font-bold text-[#2C221E]">
-                      {formatCurrency(stats?.totalSpent ?? 0)}
-                    </span>
+                <div className="flex items-start gap-3.5">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#F7EAEB] font-editorial text-xl font-bold text-[#A6656A]">
+                    {client.name.charAt(0).toUpperCase()}
                   </div>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-[#7A6B65]">
-                    <span>
-                      {stats?.visits ?? 0}{' '}
-                      {(stats?.visits ?? 0) === 1 ? 'cita' : 'citas'}
-                    </span>
-                    {stats?.lastService && (
-                      <>
-                        <span>·</span>
-                        <span className="font-medium text-[#A6656A]">
-                          {stats.lastService}
-                        </span>
-                      </>
-                    )}
-                    {(stats?.photoCount ?? 0) > 0 && (
-                      <>
-                        <span>·</span>
-                        <span className="inline-flex items-center gap-0.5">
-                          <Camera className="h-3 w-3" />
-                          {stats?.photoCount}
-                        </span>
-                      </>
-                    )}
-                  </div>
-                  {client.notes && (
-                    <p className="mt-1.5 line-clamp-1 text-xs text-[#9E8F88]">
-                      {client.notes}
-                    </p>
-                  )}
-                  {(stats?.needsFollowUp || client.nextFollowUpDate) && (
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {stats?.needsFollowUp ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#F7EAEB] px-2.5 py-0.5 text-[10px] font-semibold text-[#A6656A]">
-                          <BellRing className="h-3 w-3" />
-                          Seguimiento pendiente
-                        </span>
-                      ) : client.nextFollowUpDate ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#F3ECE4] px-2.5 py-0.5 text-[10px] font-medium text-[#7A6B65]">
-                          Próximo retoque:{' '}
-                          {format(parseISO(client.nextFollowUpDate), "d MMM", {
-                            locale: es,
-                          })}
-                        </span>
-                      ) : null}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="truncate text-sm font-bold text-[#2C221E]">
+                        {client.name}
+                      </h3>
+                      <span className="shrink-0 text-xs font-bold text-[#2C221E]">
+                        {formatCurrency(stats?.totalSpent ?? 0)}
+                      </span>
                     </div>
-                  )}
+                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-[#7A6B65]">
+                      <span>
+                        {stats?.visits ?? 0}{' '}
+                        {(stats?.visits ?? 0) === 1 ? 'cita' : 'citas'}
+                      </span>
+                      {stats?.lastService && (
+                        <>
+                          <span>·</span>
+                          <span className="font-medium text-[#A6656A]">
+                            {stats.lastService}
+                          </span>
+                        </>
+                      )}
+                      {(stats?.photoCount ?? 0) > 0 && (
+                        <>
+                          <span>·</span>
+                          <span className="inline-flex items-center gap-0.5">
+                            <Camera className="h-3 w-3" />
+                            {stats?.photoCount}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                    {client.notes && (
+                      <p className="mt-1.5 line-clamp-1 text-xs text-[#9E8F88]">
+                        {client.notes}
+                      </p>
+                    )}
+                    {(stats?.needsFollowUp || client.nextFollowUpDate) && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {stats?.needsFollowUp ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#F7EAEB] px-2.5 py-0.5 text-[10px] font-semibold text-[#A6656A]">
+                            <BellRing className="h-3 w-3" />
+                            Seguimiento pendiente
+                          </span>
+                        ) : client.nextFollowUpDate ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#F3ECE4] px-2.5 py-0.5 text-[10px] font-medium text-[#7A6B65]">
+                            Próximo retoque:{' '}
+                            {format(parseISO(client.nextFollowUpDate), "d MMM", {
+                              locale: es,
+                            })}
+                          </span>
+                        ) : null}
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </button>
+
+                {/* Quick CRUD actions on Client Card */}
+                <div className="flex items-center justify-end gap-1.5 border-t border-[#EFE7DF] pt-2.5">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onNewAppointmentForClient(client.id);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-xl bg-[#FAF6F2] px-2.5 py-1 text-[11px] font-semibold text-[#2C221E] transition hover:bg-[#F3ECE4]"
+                  >
+                    <CalendarPlus className="h-3 w-3 text-[#C88A8E]" />
+                    Citar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openEditModal(client);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-xl bg-[#FAF6F2] px-2.5 py-1 text-[11px] font-semibold text-[#7A6B65] transition hover:bg-[#F3ECE4] hover:text-[#2C221E]"
+                  >
+                    <Edit3 className="h-3 w-3" />
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDelete(client);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-xl px-2 py-1 text-[11px] font-semibold text-[#A65353] transition hover:bg-[#FDF1F1]"
+                    aria-label="Eliminar clienta"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                </div>
+              </div>
             );
           })}
         </div>

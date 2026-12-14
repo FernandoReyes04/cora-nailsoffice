@@ -18,11 +18,14 @@ import { es } from 'date-fns/locale';
 import {
   Calendar as CalendarIcon,
   Camera,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
+  Edit3,
   Plus,
   Sparkles,
+  Trash2,
 } from 'lucide-react';
 import {
   computeAvailableGaps,
@@ -51,6 +54,8 @@ interface AgendaViewProps {
   photos: AppointmentPhoto[];
   onNewAppointment: (date: string, startTime?: string) => void;
   onEditAppointment: (appointment: Appointment) => void;
+  onDeleteAppointment: (id: string) => Promise<void>;
+  onCompleteAppointment: (appointment: Appointment) => Promise<void>;
   onOpenClientRecord: (clientId: string) => void;
 }
 
@@ -63,6 +68,8 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
   photos,
   onNewAppointment,
   onEditAppointment,
+  onDeleteAppointment,
+  onCompleteAppointment,
   onOpenClientRecord,
 }) => {
   const [viewMode, setViewMode] = useState<'week' | 'month'>('week');
@@ -397,6 +404,51 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                     {appt.designNotes}
                   </p>
                 )}
+
+                {/* Quick CRUD Actions on Appointment Card */}
+                <div className="mt-3 flex flex-wrap items-center justify-end gap-1.5 border-t border-[#EFE7DF] pt-2.5">
+                  {appt.status !== 'completed' && appt.status !== 'cancelled' && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onCompleteAppointment(appt);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl bg-[#EAF1E9] px-2.5 py-1.5 text-[11px] font-semibold text-[#4F6B4C] transition hover:bg-[#DCE9DA]"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Liquidar
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onEditAppointment(appt);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-xl bg-[#FAF6F2] px-2.5 py-1.5 text-[11px] font-semibold text-[#7A6B65] transition hover:bg-[#F3ECE4] hover:text-[#2C221E]"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" />
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (
+                        window.confirm(
+                          `¿Eliminar la cita de ${client?.name ?? 'esta clienta'}?`
+                        )
+                      ) {
+                        onDeleteAppointment(appt.id);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-[#A65353] transition hover:bg-[#FDF1F1]"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Eliminar
+                  </button>
+                </div>
               </div>
             );
           })}

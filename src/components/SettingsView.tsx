@@ -1,6 +1,20 @@
-import React, { useState } from 'react';
-import { Edit3, Plus, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
-import { resetLocalDemoData } from '../lib/repository';
+import React, { useRef, useState } from 'react';
+import {
+  Download,
+  Edit3,
+  HardDrive,
+  Plus,
+  RefreshCw,
+  Sparkles,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import {
+  clearAllLocalData,
+  exportLocalDataJson,
+  importLocalDataJson,
+  resetLocalDemoData,
+} from '../lib/repository';
 import { formatCurrency, formatDuration } from '../lib/scheduleUtils';
 import type { NailType } from '../types';
 
@@ -36,6 +50,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [price, setPrice] = useState('500');
   const [color, setColor] = useState(EDITORIAL_SWATCHES[0]);
   const [savingService, setSavingService] = useState(false);
+  const importInputRef = useRef<HTMLInputElement>(null);
 
   const startEdit = (nt: NailType) => {
     setEditingId(nt.id);
@@ -78,26 +93,54 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     await onReloadAll();
   };
 
+  const handleClearAll = async () => {
+    if (
+      !window.confirm(
+        '¿Vaciar todas las clientas, citas, fotos y seguimientos para empezar desde cero? (Tu catálogo de tipos de uñas se conservará).'
+      )
+    ) {
+      return;
+    }
+    clearAllLocalData();
+    await onReloadAll();
+  };
+
+  const handleExport = () => {
+    const json = exportLocalDataJson();
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `cora-nailsoffice-respaldo-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      importLocalDataJson(text);
+      await onReloadAll();
+    } catch (err) {
+      window.alert(
+        err instanceof Error ? err.message : 'No se pudo importar el respaldo.'
+      );
+    } finally {
+      e.target.value = '';
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-[11px] font-semibold tracking-[0.18em] text-[#C88A8E] uppercase">
-            Configuración del Estudio
-          </p>
-          <h2 className="font-editorial text-2xl font-semibold text-[#2C221E]">
-            Catálogo de Tipos de Uñas
-          </h2>
-        </div>
-
-        <button
-          type="button"
-          onClick={handleResetDemo}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[#E8DDD3] bg-white px-3.5 py-2 text-xs font-semibold text-[#7A6B65] transition hover:bg-[#F3ECE4]"
-        >
-          <RefreshCw className="h-3.5 w-3.5" />
-          Restaurar ejemplo
-        </button>
+      <div>
+        <p className="text-[11px] font-semibold tracking-[0.18em] text-[#C88A8E] uppercase">
+          Configuración del Estudio
+        </p>
+        <h2 className="font-editorial text-2xl font-semibold text-[#2C221E]">
+          Catálogo de Servicios y Datos Locales
+        </h2>
       </div>
 
       {/* Customizable Nail Types Catalog */}
@@ -106,10 +149,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <Sparkles className="h-5 w-5 text-[#C88A8E]" />
           <div>
             <h3 className="font-editorial text-xl font-semibold text-[#2C221E]">
-              Servicios que realizas
+              Tipos de Uñas / Servicios
             </h3>
             <p className="text-xs text-[#9E8F88]">
-              Agrega o edita los tipos de uñas, su duración aproximada y precio sugerido.
+              Crea, edita o elimina los servicios que realizas, su duración aproximada y precio sugerido.
             </p>
           </div>
         </div>
@@ -240,6 +283,66 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
           ))}
+        </div>
+      </div>
+
+      {/* Local Storage Data Management */}
+      <div className="rounded-3xl border border-[#E8DDD3] bg-white p-5 shadow-2xs space-y-4">
+        <div className="flex items-center gap-2.5">
+          <HardDrive className="h-5 w-5 text-[#C88A8E]" />
+          <div>
+            <h3 className="font-editorial text-xl font-semibold text-[#2C221E]">
+              Respaldo y Datos Locales
+            </h3>
+            <p className="text-xs text-[#9E8F88]">
+              Toda tu información se guarda automáticamente en este navegador. Puedes respaldarla o empezar en blanco.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2.5">
+          <button
+            type="button"
+            onClick={handleExport}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#2C221E] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#42342E]"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Exportar respaldo (.json)
+          </button>
+
+          <button
+            type="button"
+            onClick={() => importInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E8DDD3] bg-[#FAF6F2] px-4 py-2.5 text-xs font-semibold text-[#2C221E] transition hover:bg-[#F3ECE4]"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            Importar respaldo
+          </button>
+          <input
+            ref={importInputRef}
+            type="file"
+            accept="application/json"
+            onChange={handleImport}
+            className="hidden"
+          />
+
+          <button
+            type="button"
+            onClick={handleResetDemo}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E8DDD3] bg-white px-4 py-2.5 text-xs font-semibold text-[#7A6B65] transition hover:bg-[#F3ECE4]"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Restaurar datos demo
+          </button>
+
+          <button
+            type="button"
+            onClick={handleClearAll}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E8C8CB] bg-[#FDF1F1] px-4 py-2.5 text-xs font-semibold text-[#8F3A3A] transition hover:bg-[#F9E3E3]"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Empezar en blanco
+          </button>
         </div>
       </div>
     </div>

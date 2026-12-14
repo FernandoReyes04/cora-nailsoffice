@@ -545,6 +545,23 @@ export async function addClientFollowUp(
   return created;
 }
 
+export async function updateClientFollowUp(
+  id: string,
+  updates: Pick<ClientFollowUp, 'note' | 'type' | 'date'>
+): Promise<ClientFollowUp> {
+  const store = readLocalStore();
+  const idx = store.followUps.findIndex((f) => f.id === id);
+  if (idx === -1) throw new Error('Nota de seguimiento no encontrada.');
+  store.followUps[idx] = {
+    ...store.followUps[idx],
+    note: updates.note.trim(),
+    type: updates.type,
+    date: updates.date,
+  };
+  writeLocalStore(store);
+  return store.followUps[idx];
+}
+
 export async function deleteClientFollowUp(id: string): Promise<void> {
   const store = readLocalStore();
   store.followUps = store.followUps.filter((f) => f.id !== id);
@@ -691,4 +708,35 @@ export async function deleteAppointmentPhoto(photo: AppointmentPhoto): Promise<v
 export function resetLocalDemoData(): void {
   const seeded = createSeedData();
   writeLocalStore(seeded);
+}
+
+export function clearAllLocalData(): void {
+  const store = readLocalStore();
+  writeLocalStore({
+    nailTypes: store.nailTypes.length > 0 ? store.nailTypes : createSeedData().nailTypes,
+    clients: [],
+    appointments: [],
+    photos: [],
+    followUps: [],
+  });
+}
+
+export function exportLocalDataJson(): string {
+  const store = readLocalStore();
+  return JSON.stringify(store, null, 2);
+}
+
+export function importLocalDataJson(jsonString: string): void {
+  const parsed = JSON.parse(jsonString) as Partial<LocalStore>;
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('El archivo de respaldo no tiene un formato válido.');
+  }
+  const current = readLocalStore();
+  writeLocalStore({
+    nailTypes: Array.isArray(parsed.nailTypes) ? parsed.nailTypes : current.nailTypes,
+    clients: Array.isArray(parsed.clients) ? parsed.clients : [],
+    appointments: Array.isArray(parsed.appointments) ? parsed.appointments : [],
+    photos: Array.isArray(parsed.photos) ? parsed.photos : [],
+    followUps: Array.isArray(parsed.followUps) ? parsed.followUps : [],
+  });
 }
