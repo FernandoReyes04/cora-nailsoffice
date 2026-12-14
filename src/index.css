@@ -31,6 +31,16 @@
   .font-editorial {
     font-family: var(--font-serif);
   }
+
+  /* Fix iOS Safari intrinsic min-width overflow on date & time inputs */
+  input[type="date"],
+  input[type="time"] {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
 }
 
 .pt-safe {
