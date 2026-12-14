@@ -288,7 +288,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
   return (
     <div
       onClick={onClose}
-      className="glass-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 pt-safe pb-safe sm:p-6"
+      className="glass-backdrop modal-safe-pad fixed inset-0 z-50 flex items-center justify-center sm:p-6"
     >
       <div
         onClick={(e) => e.stopPropagation()}
