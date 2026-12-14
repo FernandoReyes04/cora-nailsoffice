@@ -9,17 +9,14 @@ import {
   Users,
 } from 'lucide-react';
 import {
-  addClientFollowUp,
   deleteAppointment,
   deleteAppointmentPhoto,
   deleteClient,
-  deleteClientFollowUp,
   deleteNailType,
   loadAllData,
   saveAppointment,
   saveClient,
   saveNailType,
-  updateClientFollowUp,
   uploadAppointmentPhoto,
 } from './lib/repository';
 import { AgendaView } from './components/AgendaView';
@@ -32,7 +29,6 @@ import type {
   Appointment,
   AppointmentPhoto,
   Client,
-  ClientFollowUp,
   NailType,
 } from './types';
 
@@ -52,7 +48,6 @@ export function App() {
   const [clients, setClients] = useState<Client[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [photos, setPhotos] = useState<AppointmentPhoto[]>([]);
-  const [followUps, setFollowUps] = useState<ClientFollowUp[]>([]);
 
   // Selected client in Expedientes
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
@@ -81,7 +76,6 @@ export function App() {
       setClients(data.clients);
       setAppointments(data.appointments);
       setPhotos(data.photos);
-      setFollowUps(data.followUps);
     } catch (err) {
       setLoadError(
         err instanceof Error
@@ -192,31 +186,7 @@ export function App() {
     setClients((prev) => prev.filter((c) => c.id !== id));
     setAppointments((prev) => prev.filter((a) => a.clientId !== id));
     setPhotos((prev) => prev.filter((p) => p.clientId !== id));
-    setFollowUps((prev) => prev.filter((f) => f.clientId !== id));
     showToast('Expediente eliminado');
-  };
-
-  const handleAddFollowUp = async (
-    payload: Omit<ClientFollowUp, 'id' | 'createdAt'>
-  ) => {
-    const created = await addClientFollowUp(payload);
-    setFollowUps((prev) => [created, ...prev]);
-    showToast('Seguimiento guardado');
-  };
-
-  const handleDeleteFollowUp = async (id: string) => {
-    await deleteClientFollowUp(id);
-    setFollowUps((prev) => prev.filter((f) => f.id !== id));
-    showToast('Nota de seguimiento eliminada');
-  };
-
-  const handleUpdateFollowUp = async (
-    id: string,
-    updates: Pick<ClientFollowUp, 'note' | 'type' | 'date'>
-  ) => {
-    const updated = await updateClientFollowUp(id, updates);
-    setFollowUps((prev) => prev.map((f) => (f.id === id ? updated : f)));
-    showToast('Nota de seguimiento actualizada');
   };
 
   const handleQuickCompleteAppointment = async (appt: Appointment) => {
@@ -400,14 +370,10 @@ export function App() {
                   clients={clients}
                   appointments={appointments}
                   photos={photos}
-                  followUps={followUps}
                   selectedClientId={selectedClientId}
                   onSelectClient={setSelectedClientId}
                   onSaveClient={handleSaveClient}
                   onDeleteClient={handleDeleteClient}
-                  onAddFollowUp={handleAddFollowUp}
-                  onUpdateFollowUp={handleUpdateFollowUp}
-                  onDeleteFollowUp={handleDeleteFollowUp}
                   onDeletePhoto={handleDeletePhoto}
                   onNewAppointmentForClient={(cid) =>
                     openNewAppointment(format(new Date(), 'yyyy-MM-dd'), '10:00', cid)

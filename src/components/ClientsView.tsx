@@ -1,13 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns';
+import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import {
   ArrowLeft,
   AtSign,
-  BellRing,
   CalendarPlus,
   Camera,
-  ClipboardList,
   Clock,
   Edit3,
   MessageCircle,
@@ -28,61 +26,36 @@ import {
   getStatusBadgeStyle,
   getStatusLabel,
 } from '../lib/scheduleUtils';
-import type {
-  Appointment,
-  AppointmentPhoto,
-  Client,
-  ClientFollowUp,
-  FollowUpType,
-} from '../types';
+import type { Appointment, AppointmentPhoto, Client } from '../types';
 
 interface ClientsViewProps {
   clients: Client[];
   appointments: Appointment[];
   photos: AppointmentPhoto[];
-  followUps: ClientFollowUp[];
   selectedClientId: string | null;
   onSelectClient: (clientId: string | null) => void;
   onSaveClient: (
     payload: Omit<Client, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }
   ) => Promise<Client>;
   onDeleteClient: (id: string) => Promise<void>;
-  onAddFollowUp: (payload: Omit<ClientFollowUp, 'id' | 'createdAt'>) => Promise<void>;
-  onUpdateFollowUp: (
-    id: string,
-    updates: Pick<ClientFollowUp, 'note' | 'type' | 'date'>
-  ) => Promise<void>;
-  onDeleteFollowUp: (id: string) => Promise<void>;
   onDeletePhoto: (photo: AppointmentPhoto) => Promise<void>;
   onNewAppointmentForClient: (clientId: string) => void;
   onEditAppointment: (appointment: Appointment) => void;
 }
 
-const FOLLOW_UP_LABELS: Record<FollowUpType, { label: string; style: string }> = {
-  general: { label: 'Seguimiento', style: 'bg-[#F3ECE4] text-[#5E4F49]' },
-  retoque: { label: 'Retoque', style: 'bg-[#F7EAEB] text-[#A6656A]' },
-  preferencia: { label: 'Preferencia', style: 'bg-[#EAF1E9] text-[#4F6B4C]' },
-  alerta: { label: 'Alerta', style: 'bg-[#FDF1F1] text-[#8F3A3A]' },
-};
-
 export const ClientsView: React.FC<ClientsViewProps> = ({
   clients,
   appointments,
   photos,
-  followUps,
   selectedClientId,
   onSelectClient,
   onSaveClient,
   onDeleteClient,
-  onAddFollowUp,
-  onUpdateFollowUp,
-  onDeleteFollowUp,
   onDeletePhoto,
   onNewAppointmentForClient,
   onEditAppointment,
 }) => {
   const [search, setSearch] = useState('');
-  const [filterMode, setFilterMode] = useState<'all' | 'followup'>('all');
   const [showClientModal, setShowClientModal] = useState(false);
   const [editingClient, setEditingClient] = useState<Client | null>(null);
   const [name, setName] = useState('');
@@ -92,41 +65,18 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
   const [saving, setSaving] = useState(false);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
 
-  // Follow-up form state
-  const [followUpNote, setFollowUpNote] = useState('');
-  const [followUpType, setFollowUpType] = useState<FollowUpType>('general');
-  const [editingFollowUpId, setEditingFollowUpId] = useState<string | null>(null);
-  const [editingFollowUpDate, setEditingFollowUpDate] = useState<string>('');
-  const [savingFollowUp, setSavingFollowUp] = useState(false);
-
   const selectedClient = useMemo(
     () => clients.find((c) => c.id === selectedClientId) ?? null,
     [clients, selectedClientId]
   );
 
   const clientStatsMap = useMemo(() => {
-    const todayStr = format(new Date(), 'yyyy-MM-dd');
     const map = new Map<
       string,
-      {
-        visits: number;
-        totalSpent: number;
-        lastService: string;
-        lastVisitDate: string | null;
-        photoCount: number;
-        needsFollowUp: boolean;
-      }
+      { visits: number; totalSpent: number; lastService: string; photoCount: number }
     >();
     for (const c of clients) {
-      const dueByDate = Boolean(c.nextFollowUpDate && c.nextFollowUpDate <= todayStr);
-      map.set(c.id, {
-        visits: 0,
-        totalSpent: 0,
-        lastService: '',
-        lastVisitDate: null,
-        photoCount: 0,
-        needsFollowUp: dueByDate,
-      });
+      map.set(c.id, { visits: 0, totalSpent: 0, lastService: '', photoCount: 0 });
     }
     const sortedAppts = [...appointments].sort((a, b) =>
       `${b.date} ${b.startTime}`.localeCompare(`${a.date} ${a.startTime}`)
@@ -138,11 +88,6 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
         entry.visits += 1;
         entry.totalSpent += a.price;
         if (!entry.lastService) entry.lastService = a.nailTypeName;
-        if (!entry.lastVisitDate && a.date <= todayStr) {
-          entry.lastVisitDate = a.date;
-          const daysSince = differenceInCalendarDays(new Date(), parseISO(a.date));
-          if (daysSince >= 18) entry.needsFollowUp = true;
-        }
       }
     }
     for (const p of photos) {
@@ -152,29 +97,19 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
     return map;
   }, [clients, appointments, photos]);
 
-  const followUpCount = useMemo(
-    () =>
-      clients.filter((c) => clientStatsMap.get(c.id)?.needsFollowUp).length,
-    [clients, clientStatsMap]
-  );
-
   const filteredClients = useMemo(() => {
     const q = search.trim().toLowerCase();
     return [...clients]
-      .filter((c) => {
-        if (filterMode === 'followup' && !clientStatsMap.get(c.id)?.needsFollowUp) {
-          return false;
-        }
-        return (
+      .filter(
+        (c) =>
           !q ||
           c.name.toLowerCase().includes(q) ||
           c.phone.toLowerCase().includes(q) ||
           c.instagram.toLowerCase().includes(q) ||
           c.notes.toLowerCase().includes(q)
-        );
-      })
+      )
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [clients, search, filterMode, clientStatsMap]);
+  }, [clients, search]);
 
   const openCreateModal = () => {
     setEditingClient(null);
@@ -225,57 +160,11 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
     onSelectClient(null);
   };
 
-  const getWhatsAppUrl = (rawPhone: string, prefillText?: string) => {
+  const getWhatsAppUrl = (rawPhone: string) => {
     const digits = rawPhone.replace(/\D/g, '');
     if (!digits) return null;
     const full = digits.length === 10 ? `52${digits}` : digits;
-    const query = prefillText ? `?text=${encodeURIComponent(prefillText)}` : '';
-    return `https://wa.me/${full}${query}`;
-  };
-
-  const handleUpdateNextFollowUp = async (client: Client, nextDate: string) => {
-    await onSaveClient({
-      id: client.id,
-      name: client.name,
-      phone: client.phone,
-      instagram: client.instagram,
-      notes: client.notes,
-      nextFollowUpDate: nextDate,
-    });
-  };
-
-  const handleAddFollowUpSubmit = async (e: React.FormEvent, client: Client) => {
-    e.preventDefault();
-    if (!followUpNote.trim()) return;
-    setSavingFollowUp(true);
-    try {
-      if (editingFollowUpId) {
-        await onUpdateFollowUp(editingFollowUpId, {
-          date: editingFollowUpDate || format(new Date(), 'yyyy-MM-dd'),
-          type: followUpType,
-          note: followUpNote.trim(),
-        });
-        setEditingFollowUpId(null);
-        setEditingFollowUpDate('');
-      } else {
-        await onAddFollowUp({
-          clientId: client.id,
-          date: format(new Date(), 'yyyy-MM-dd'),
-          type: followUpType,
-          note: followUpNote.trim(),
-        });
-      }
-      setFollowUpNote('');
-    } finally {
-      setSavingFollowUp(false);
-    }
-  };
-
-  const startEditFollowUp = (fu: ClientFollowUp) => {
-    setEditingFollowUpId(fu.id);
-    setEditingFollowUpDate(fu.date);
-    setFollowUpType(fu.type);
-    setFollowUpNote(fu.note);
+    return `https://wa.me/${full}`;
   };
 
   // ==================== CLIENT DETAIL (EXPEDIENTE) ====================
@@ -284,21 +173,7 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
       .filter((a) => a.clientId === selectedClient.id)
       .sort((a, b) => `${b.date} ${b.startTime}`.localeCompare(`${a.date} ${a.startTime}`));
     const clientPhotos = photos.filter((p) => p.clientId === selectedClient.id);
-    const clientFollowUps = followUps.filter((f) => f.clientId === selectedClient.id);
-    const stats = clientStatsMap.get(selectedClient.id) ?? {
-      visits: 0,
-      totalSpent: 0,
-      lastService: '',
-      lastVisitDate: null,
-      photoCount: 0,
-      needsFollowUp: false,
-    };
     const waUrl = getWhatsAppUrl(selectedClient.phone);
-    const firstName = selectedClient.name.split(' ')[0];
-    const waFollowUpUrl = getWhatsAppUrl(
-      selectedClient.phone,
-      `Hola ${firstName} ✨ Soy de CORA Nailsoffice, paso a saludarte para saber cómo siguen tus uñas y ver si te gustaría apartar tu próximo retoque.`
-    );
 
     return (
       <div className="space-y-4">
@@ -386,211 +261,16 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
             </div>
           </div>
 
-          {/* Summary KPIs */}
-          <div className="mt-5 grid grid-cols-3 gap-2.5 border-t border-[#EFE7DF] pt-4">
-            <div className="rounded-2xl bg-[#FAF6F2] p-3 text-center">
-              <p className="text-[11px] text-[#9E8F88]">Citas</p>
-              <p className="mt-0.5 text-lg font-bold text-[#2C221E]">{stats.visits}</p>
-            </div>
-            <div className="rounded-2xl bg-[#FAF6F2] p-3 text-center">
-              <p className="text-[11px] text-[#9E8F88]">Total acumulado</p>
-              <p className="mt-0.5 text-lg font-bold text-[#2C221E]">
-                {formatCurrency(stats.totalSpent)}
-              </p>
-            </div>
-            <div className="rounded-2xl bg-[#FAF6F2] p-3 text-center">
-              <p className="text-[11px] text-[#9E8F88]">Fotos ref.</p>
-              <p className="mt-0.5 text-lg font-bold text-[#2C221E]">
-                {clientPhotos.length}
-              </p>
-            </div>
-          </div>
-
           {/* Permanent Client Notes */}
           <div className="mt-4 rounded-2xl bg-[#FAF6F2] p-3.5">
             <p className="text-[11px] font-semibold tracking-wider text-[#7A6B65] uppercase">
               Notas del expediente (preferencias, forma, alergias)
             </p>
             <p className="mt-1 text-sm text-[#2C221E]">
-              {selectedClient.notes || 'Sin notas registradas aún. Toca "Editar" para agregar detalles.'}
+              {selectedClient.notes ||
+                'Sin notas registradas aún. Toca "Editar" para agregar detalles.'}
             </p>
           </div>
-        </div>
-
-        {/* Client Follow-Up & Refill Tracking (Local Storage) */}
-        <div className="rounded-3xl border border-[#E8DDD3] bg-white p-5 shadow-xs space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <ClipboardList className="h-5 w-5 text-[#C88A8E]" />
-              <div>
-                <h3 className="font-editorial text-xl font-semibold text-[#2C221E]">
-                  Seguimiento de Clienta
-                </h3>
-                <p className="text-xs text-[#9E8F88]">
-                  Programa recordatorio de retoque y registra cómo le fue con su último set
-                </p>
-              </div>
-            </div>
-            {waFollowUpUrl && (
-              <a
-                href={waFollowUpUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#CBE0C8] bg-[#EAF1E9] px-3 py-2 text-xs font-semibold text-[#4F6B4C] transition hover:bg-[#DCE9DA]"
-              >
-                <MessageCircle className="h-3.5 w-3.5" />
-                Mensaje de seguimiento
-              </a>
-            )}
-          </div>
-
-          {/* Next Follow-up / Refill Date */}
-          <div className="flex flex-col gap-2.5 rounded-2xl border border-[#E8DDD3] bg-[#FAF6F2] p-3.5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2.5">
-              <BellRing className="h-4 w-4 shrink-0 text-[#C88A8E]" />
-              <div>
-                <p className="text-xs font-bold text-[#2C221E]">
-                  Próximo seguimiento / retoque
-                </p>
-                <p className="text-[11px] text-[#7A6B65]">
-                  {stats.lastVisitDate
-                    ? `Última visita: ${format(parseISO(stats.lastVisitDate), "d 'de' MMM", { locale: es })} (hace ${differenceInCalendarDays(new Date(), parseISO(stats.lastVisitDate))} días)`
-                    : 'Sin visitas previas registradas'}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5">
-              <input
-                type="date"
-                value={selectedClient.nextFollowUpDate ?? ''}
-                onChange={(e) =>
-                  handleUpdateNextFollowUp(selectedClient, e.target.value)
-                }
-                className="rounded-xl border border-[#E8DDD3] bg-white px-3 py-1.5 text-xs font-semibold text-[#2C221E] focus:border-[#C88A8E] focus:outline-none"
-              />
-              {[
-                { label: '+15d', days: 15 },
-                { label: '+21d', days: 21 },
-                { label: '+30d', days: 30 },
-              ].map((opt) => (
-                <button
-                  key={opt.days}
-                  type="button"
-                  onClick={() =>
-                    handleUpdateNextFollowUp(
-                      selectedClient,
-                      format(addDays(new Date(), opt.days), 'yyyy-MM-dd')
-                    )
-                  }
-                  className="rounded-xl border border-[#E8DDD3] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#7A6B65] transition hover:border-[#C88A8E] hover:text-[#2C221E]"
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Add Follow-up Log Entry */}
-          <form
-            onSubmit={(e) => handleAddFollowUpSubmit(e, selectedClient)}
-            className="space-y-2.5"
-          >
-            <div className="flex flex-wrap gap-1.5">
-              {(Object.keys(FOLLOW_UP_LABELS) as FollowUpType[]).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setFollowUpType(t)}
-                  className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
-                    followUpType === t
-                      ? 'bg-[#2C221E] text-white'
-                      : 'bg-[#F3ECE4] text-[#7A6B65] hover:bg-[#E8DDD3]'
-                  }`}
-                >
-                  {FOLLOW_UP_LABELS[t].label}
-                </button>
-              ))}
-            </div>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                placeholder="Ej. Retención perfecta a las 3 semanas, le gustó base rubber..."
-                value={followUpNote}
-                onChange={(e) => setFollowUpNote(e.target.value)}
-                className="flex-1 rounded-xl border border-[#E8DDD3] bg-[#FAF6F2] px-3.5 py-2.5 text-xs text-[#2C221E] placeholder-[#9E8F88] focus:border-[#C88A8E] focus:bg-white focus:outline-none"
-              />
-              <button
-                type="submit"
-                disabled={savingFollowUp || !followUpNote.trim()}
-                className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#2C221E] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#42342E] disabled:opacity-45"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                {editingFollowUpId ? 'Actualizar' : 'Agregar'}
-              </button>
-              {editingFollowUpId && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingFollowUpId(null);
-                    setEditingFollowUpDate('');
-                    setFollowUpNote('');
-                  }}
-                  className="rounded-xl border border-[#E8DDD3] px-3 py-2.5 text-xs font-semibold text-[#7A6B65] hover:bg-[#F3ECE4]"
-                >
-                  Cancelar
-                </button>
-              )}
-            </div>
-          </form>
-
-          {/* Follow-up Timeline */}
-          {clientFollowUps.length === 0 ? (
-            <p className="py-2 text-center text-xs text-[#9E8F88]">
-              Aún no hay notas en la bitácora de seguimiento.
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {clientFollowUps.map((fu) => (
-                <div
-                  key={fu.id}
-                  className="flex items-start justify-between gap-2 rounded-2xl border border-[#EFE7DF] bg-[#FAF6F2]/70 px-3.5 py-2.5"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${FOLLOW_UP_LABELS[fu.type].style}`}
-                      >
-                        {FOLLOW_UP_LABELS[fu.type].label}
-                      </span>
-                      <span className="text-[10px] capitalize text-[#9E8F88]">
-                        {format(parseISO(fu.date), "d 'de' MMM yyyy", { locale: es })}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-xs text-[#2C221E]">{fu.note}</p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => startEditFollowUp(fu)}
-                      className="rounded-lg p-1 text-[#9E8F88] transition hover:bg-[#F3ECE4] hover:text-[#2C221E]"
-                      aria-label="Editar nota"
-                    >
-                      <Edit3 className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onDeleteFollowUp(fu.id)}
-                      className="rounded-lg p-1 text-[#9E8F88] transition hover:bg-[#FDF1F1] hover:text-[#A65353]"
-                      aria-label="Eliminar nota"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
 
         {/* Reference Photos Gallery */}
@@ -801,43 +481,16 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
         </button>
       </div>
 
-      {/* Search & Follow-Up Filter Bar */}
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9E8F88]" />
-          <input
-            type="text"
-            placeholder="Buscar por nombre, teléfono, Instagram o notas..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full rounded-2xl border border-[#E8DDD3] bg-white py-3 pl-10 pr-4 text-sm text-[#2C221E] placeholder-[#9E8F88] shadow-2xs focus:border-[#C88A8E] focus:outline-none"
-          />
-        </div>
-        <div className="inline-flex self-start rounded-2xl border border-[#E8DDD3] bg-[#F3ECE4] p-1 sm:self-auto">
-          <button
-            type="button"
-            onClick={() => setFilterMode('all')}
-            className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-              filterMode === 'all'
-                ? 'bg-white text-[#2C221E] shadow-2xs'
-                : 'text-[#7A6B65] hover:text-[#2C221E]'
-            }`}
-          >
-            Todas ({clients.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilterMode('followup')}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-              filterMode === 'followup'
-                ? 'bg-white text-[#A6656A] shadow-2xs'
-                : 'text-[#7A6B65] hover:text-[#2C221E]'
-            }`}
-          >
-            <BellRing className="h-3.5 w-3.5" />
-            Seguimiento ({followUpCount})
-          </button>
-        </div>
+      {/* Search Bar */}
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9E8F88]" />
+        <input
+          type="text"
+          placeholder="Buscar por nombre, teléfono, Instagram o notas..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="w-full rounded-2xl border border-[#E8DDD3] bg-white py-3 pl-10 pr-4 text-sm text-[#2C221E] placeholder-[#9E8F88] shadow-2xs focus:border-[#C88A8E] focus:outline-none"
+        />
       </div>
 
       {filteredClients.length === 0 ? (
@@ -900,23 +553,6 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
                       <p className="mt-1.5 line-clamp-1 text-xs text-[#9E8F88]">
                         {client.notes}
                       </p>
-                    )}
-                    {(stats?.needsFollowUp || client.nextFollowUpDate) && (
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {stats?.needsFollowUp ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#F7EAEB] px-2.5 py-0.5 text-[10px] font-semibold text-[#A6656A]">
-                            <BellRing className="h-3 w-3" />
-                            Seguimiento pendiente
-                          </span>
-                        ) : client.nextFollowUpDate ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#F3ECE4] px-2.5 py-0.5 text-[10px] font-medium text-[#7A6B65]">
-                            Próximo retoque:{' '}
-                            {format(parseISO(client.nextFollowUpDate), "d MMM", {
-                              locale: es,
-                            })}
-                          </span>
-                        ) : null}
-                      </div>
                     )}
                   </div>
                 </div>
