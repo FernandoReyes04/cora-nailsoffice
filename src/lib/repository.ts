@@ -1,4 +1,3 @@
-import { addDays, format, subDays } from 'date-fns';
 import { getSupabaseClient } from './supabase';
 import { compressReferenceImage } from './imageUtils';
 import type {
@@ -9,7 +8,7 @@ import type {
   NailType,
 } from '../types';
 
-const LOCAL_STORAGE_KEY = 'cora_nailsoffice_data_v1';
+const LOCAL_STORAGE_KEY = 'cora_nailsoffice_data_v2';
 
 interface LocalStore {
   nailTypes: NailType[];
@@ -36,13 +35,7 @@ function generateId(): string {
 }
 
 function createSeedData(): LocalStore {
-  const now = new Date();
-  const todayStr = format(now, 'yyyy-MM-dd');
-  const tomorrowStr = format(addDays(now, 1), 'yyyy-MM-dd');
-  const dayAfterStr = format(addDays(now, 2), 'yyyy-MM-dd');
-  const yesterdayStr = format(subDays(now, 1), 'yyyy-MM-dd');
-  const twoDaysAgoStr = format(subDays(now, 2), 'yyyy-MM-dd');
-  const iso = now.toISOString();
+  const iso = new Date().toISOString();
 
   const nailTypes: NailType[] = [
     {
@@ -83,174 +76,7 @@ function createSeedData(): LocalStore {
     },
   ];
 
-  const clients: Client[] = [
-    {
-      id: 'cl-1',
-      name: 'Valeria Mendoza',
-      phone: '5512345678',
-      instagram: '@valeria.m',
-      notes: 'Prefiere punta almendra #2, tonos milky nude y francés delgado.',
-      nextFollowUpDate: format(addDays(now, 18), 'yyyy-MM-dd'),
-      createdAt: iso,
-      updatedAt: iso,
-    },
-    {
-      id: 'cl-2',
-      name: 'Camila Herrera',
-      phone: '5523456789',
-      instagram: '@camiherrera',
-      notes: 'Cutícula sensible. Le encantan efectos glazed donut y chrome.',
-      nextFollowUpDate: todayStr,
-      createdAt: iso,
-      updatedAt: iso,
-    },
-    {
-      id: 'cl-3',
-      name: 'Sofía Castillo',
-      phone: '5534567890',
-      instagram: '@soficastillo',
-      notes: 'Uña natural delgada, usar base rubber antes de Gelish.',
-      createdAt: iso,
-      updatedAt: iso,
-    },
-    {
-      id: 'cl-4',
-      name: 'Renata Vargas',
-      phone: '5545678901',
-      instagram: '@renatav',
-      notes: 'Le gusta Softgel largo coffin con pedrería discreta.',
-      createdAt: iso,
-      updatedAt: iso,
-    },
-  ];
-
-  const appointments: Appointment[] = [
-    {
-      id: 'ap-1',
-      clientId: 'cl-1',
-      nailTypeId: 'nt-acrilico',
-      nailTypeName: 'Acrílico',
-      date: todayStr,
-      startTime: '10:00',
-      durationMin: 150,
-      price: 580,
-      depositPaid: true,
-      depositAmount: 200,
-      status: 'confirmed',
-      designNotes: 'Set acrílico almendra #2, base cover rosa lechoso + francés blanco micro.',
-      createdAt: iso,
-      updatedAt: iso,
-    },
-    {
-      id: 'ap-2',
-      clientId: 'cl-2',
-      nailTypeId: 'nt-softgel',
-      nailTypeName: 'Softgel',
-      date: todayStr,
-      startTime: '14:30',
-      durationMin: 150,
-      price: 520,
-      depositPaid: false,
-      depositAmount: 0,
-      status: 'scheduled',
-      designNotes: 'Softgel mediano ovalado, efecto perla glazed con detalle dorado en anular.',
-      createdAt: iso,
-      updatedAt: iso,
-    },
-    {
-      id: 'ap-3',
-      clientId: 'cl-3',
-      nailTypeId: 'nt-gelish',
-      nailTypeName: 'Gelish',
-      date: tomorrowStr,
-      startTime: '11:00',
-      durationMin: 90,
-      price: 340,
-      depositPaid: true,
-      depositAmount: 150,
-      status: 'confirmed',
-      designNotes: 'Retiro de gel anterior + base rubber + tono vino cereza.',
-      createdAt: iso,
-      updatedAt: iso,
-    },
-    {
-      id: 'ap-4',
-      clientId: 'cl-4',
-      nailTypeId: 'nt-acrilico',
-      nailTypeName: 'Acrílico',
-      date: dayAfterStr,
-      startTime: '16:00',
-      durationMin: 180,
-      price: 650,
-      depositPaid: true,
-      depositAmount: 200,
-      status: 'scheduled',
-      designNotes: 'Acrílico escultural largo #3, diseño aura rosa palo + cristales pequeños.',
-      createdAt: iso,
-      updatedAt: iso,
-    },
-    {
-      id: 'ap-5',
-      clientId: 'cl-1',
-      nailTypeId: 'nt-manicura',
-      nailTypeName: 'Manicura',
-      date: yesterdayStr,
-      startTime: '12:00',
-      durationMin: 60,
-      price: 250,
-      depositPaid: true,
-      depositAmount: 100,
-      status: 'completed',
-      designNotes: 'Manicura rusa combinada + brillo fortalecedor.',
-      createdAt: iso,
-      updatedAt: iso,
-    },
-    {
-      id: 'ap-6',
-      clientId: 'cl-2',
-      nailTypeId: 'nt-acrilico',
-      nailTypeName: 'Acrílico',
-      date: twoDaysAgoStr,
-      startTime: '10:30',
-      durationMin: 150,
-      price: 560,
-      depositPaid: true,
-      depositAmount: 200,
-      status: 'completed',
-      designNotes: 'Retoque de acrílico + baby boomer suave.',
-      createdAt: iso,
-      updatedAt: iso,
-    },
-  ];
-
-  const followUps: ClientFollowUp[] = [
-    {
-      id: 'fu-1',
-      clientId: 'cl-1',
-      date: yesterdayStr,
-      type: 'preferencia',
-      note: 'Le encantó el acabado cover rosa lechoso. Pedirle foto de retención a las 2 semanas.',
-      createdAt: iso,
-    },
-    {
-      id: 'fu-2',
-      clientId: 'cl-2',
-      date: twoDaysAgoStr,
-      type: 'alerta',
-      note: 'Cutícula muy sensible: usar punta flama fina en baja velocidad.',
-      createdAt: iso,
-    },
-    {
-      id: 'fu-3',
-      clientId: 'cl-3',
-      date: todayStr,
-      type: 'retoque',
-      note: 'Confirmar si desea mantener tono vino o cambiar a nude para su próxima visita.',
-      createdAt: iso,
-    },
-  ];
-
-  return { nailTypes, clients, appointments, photos: [], followUps };
+  return { nailTypes, clients: [], appointments: [], photos: [], followUps: [] };
 }
 
 function readLocalStore(): LocalStore {

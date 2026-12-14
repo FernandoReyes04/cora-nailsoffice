@@ -4,7 +4,6 @@ import {
   Edit3,
   HardDrive,
   Plus,
-  RefreshCw,
   Sparkles,
   Trash2,
   Upload,
@@ -13,7 +12,6 @@ import {
   clearAllLocalData,
   exportLocalDataJson,
   importLocalDataJson,
-  resetLocalDemoData,
 } from '../lib/repository';
 import { formatCurrency, formatDuration } from '../lib/scheduleUtils';
 import { useGlassDialog } from './GlassDialogContext';
@@ -87,19 +85,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     } finally {
       setSavingService(false);
     }
-  };
-
-  const handleResetDemo = async () => {
-    const ok = await confirm({
-      title: 'Restaurar datos demo',
-      message: 'Se reemplazarán los datos actuales por los ejemplos iniciales de CORA Nailsoffice.',
-      confirmLabel: 'Restaurar',
-      cancelLabel: 'Cancelar',
-      tone: 'primary',
-    });
-    if (!ok) return;
-    resetLocalDemoData();
-    await onReloadAll();
   };
 
   const handleClearAll = async () => {
@@ -345,15 +330,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             onChange={handleImport}
             className="hidden"
           />
-
-          <button
-            type="button"
-            onClick={handleResetDemo}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E8DDD3] bg-white px-4 py-2.5 text-xs font-semibold text-[#7A6B65] transition hover:bg-[#F3ECE4]"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Restaurar datos demo
-          </button>
 
           <button
             type="button"
