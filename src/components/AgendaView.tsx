@@ -264,14 +264,6 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                   {formatCurrency(activeDayRevenue)}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => onNewAppointment(selectedDateStr, '10:00')}
-                className="ml-1 inline-flex items-center gap-1.5 rounded-xl bg-[#2C221E] px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#42342E]"
-              >
-                <Plus className="h-4 w-4" />
-                Nueva cita
-              </button>
             </div>
           </div>
         </div>
