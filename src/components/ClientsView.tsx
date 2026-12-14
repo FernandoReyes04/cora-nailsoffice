@@ -660,11 +660,11 @@ const ClientFormModal: React.FC<ClientFormModalProps> = ({
 }) => (
   <div
     onClick={onClose}
-    className="glass-backdrop modal-safe-pad fixed inset-0 z-50 flex items-center justify-center sm:p-6"
+    className="glass-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 pt-safe pb-safe sm:p-6"
   >
     <div
       onClick={(e) => e.stopPropagation()}
-      className="glass-tahoe relative max-h-[86dvh] w-full max-w-md overflow-y-auto rounded-[30px] sm:rounded-[34px]"
+      className="glass-tahoe relative w-full max-w-md overflow-hidden rounded-[30px] sm:rounded-[34px]"
     >
       <div className="pointer-events-none absolute -top-14 -right-10 h-36 w-36 rounded-full bg-[#E8B8BC]/35 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-14 -left-10 h-36 w-36 rounded-full bg-[#E6CBA4]/30 blur-3xl" />
@@ -686,8 +686,8 @@ const ClientFormModal: React.FC<ClientFormModalProps> = ({
           <X className="h-4 w-4" />
         </button>
       </div>
-      <form onSubmit={onSubmit} className="relative z-10 space-y-3.5 p-4 sm:p-5">
-        <div className="glass-tahoe-card space-y-3.5 rounded-3xl p-4">
+      <form onSubmit={onSubmit} className="relative z-10 space-y-3 p-4 sm:p-5">
+        <div className="glass-tahoe-card space-y-3 rounded-3xl p-3.5 sm:p-4">
           <div>
             <label className="mb-1 block text-xs font-semibold text-[#7A6B65]">
               Nombre completo *
@@ -732,11 +732,11 @@ const ClientFormModal: React.FC<ClientFormModalProps> = ({
               Notas del expediente
             </label>
             <textarea
-              rows={3}
+              rows={2}
               value={notes}
               onChange={(e) => onChangeNotes(e.target.value)}
               placeholder="Forma favorita, largo habitual, sensibilidad en cutícula, tonos preferidos..."
-              className="w-full rounded-2xl border border-white/80 bg-white/75 px-3.5 py-2.5 text-sm text-[#2C221E] focus:border-[#C88A8E] focus:bg-white focus:outline-none"
+              className="w-full resize-none rounded-2xl border border-white/80 bg-white/75 px-3.5 py-2.5 text-sm text-[#2C221E] focus:border-[#C88A8E] focus:bg-white focus:outline-none"
             />
           </div>
         </div>

@@ -288,7 +288,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
   return (
     <div
       onClick={onClose}
-      className="glass-backdrop modal-safe-pad fixed inset-0 z-50 flex items-center justify-center sm:p-6"
+      className="glass-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 pt-safe pb-safe sm:p-6"
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -319,7 +319,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
         </div>
 
         {/* Scrollable Form */}
-        <form onSubmit={handleSubmit} className="relative z-10 flex-1 overflow-y-auto px-4 py-3.5 space-y-3.5 sm:px-5 sm:py-4 sm:space-y-4">
+        <form onSubmit={handleSubmit} className="relative z-10 flex-1 overflow-y-auto overflow-x-hidden px-4 py-3.5 space-y-3.5 sm:px-5 sm:py-4 sm:space-y-4">
           {errorMsg && (
             <div className="flex items-start gap-2.5 rounded-2xl border border-[#E6A4A8] bg-[#FDF1F1]/85 px-4 py-3 text-sm text-[#8F3A3A] backdrop-blur-md">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />

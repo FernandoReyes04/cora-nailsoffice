@@ -92,7 +92,7 @@ export const GlassDialogProvider: React.FC<{ children: React.ReactNode }> = ({
       {dialog && (
         <div
           onClick={() => closeWith(false)}
-          className="glass-backdrop modal-safe-pad fixed inset-0 z-[80] flex items-center justify-center"
+          className="glass-backdrop fixed inset-0 z-[80] flex items-center justify-center p-5 pt-safe pb-safe"
         >
           <div
             onClick={(e) => e.stopPropagation()}
