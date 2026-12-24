@@ -287,9 +287,11 @@ export function App() {
       <aside className="hidden md:flex md:w-64 md:shrink-0 md:flex-col md:border-r md:border-[#E8DDD3] md:bg-white/85 md:backdrop-blur-md md:sticky md:top-0 md:h-dvh">
         <div className="px-6 pt-7 pb-5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#2C221E] font-editorial text-xl font-bold text-[#FAF6F2]">
-              C
-            </div>
+            <img
+              src="./icon-192.png"
+              alt="CORA Nailsoffice"
+              className="h-10 w-10 rounded-2xl object-cover shadow-xs"
+            />
             <div>
               <h1 className="font-editorial text-2xl font-bold leading-none tracking-wide text-[#2C221E]">
                 CORA
@@ -341,9 +343,11 @@ export function App() {
         {/* Mobile Top Bar */}
         <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#E8DDD3] bg-[#FAF6F2]/90 px-4 py-3 pt-safe backdrop-blur-md md:hidden">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#2C221E] font-editorial text-lg font-bold text-[#FAF6F2]">
-              C
-            </div>
+            <img
+              src="./icon-192.png"
+              alt="CORA Nailsoffice"
+              className="h-9 w-9 rounded-xl object-cover shadow-xs"
+            />
             <div>
               <h1 className="font-editorial text-xl font-bold leading-none tracking-wide text-[#2C221E]">
                 CORA
