@@ -536,7 +536,16 @@ export function resetLocalDemoData(): void {
   writeLocalStore(seeded);
 }
 
-export function clearAllLocalData(): void {
+export async function clearAllLocalData(): Promise<void> {
+  const sb = getSupabaseClient();
+  if (sb) {
+    // Deleting all clients cascades to appointments & appointment_photos
+    const { error } = await sb
+      .from('clients')
+      .delete()
+      .neq('id', '00000000-0000-0000-0000-000000000000');
+    if (error) throw new Error(error.message);
+  }
   const store = readLocalStore();
   writeLocalStore({
     nailTypes: store.nailTypes.length > 0 ? store.nailTypes : createSeedData().nailTypes,
@@ -547,9 +556,18 @@ export function clearAllLocalData(): void {
   });
 }
 
-export function exportLocalDataJson(): string {
-  const store = readLocalStore();
-  return JSON.stringify(store, null, 2);
+export async function exportLocalDataJson(): Promise<string> {
+  const data = await loadAllData();
+  return JSON.stringify(
+    {
+      nailTypes: data.nailTypes,
+      clients: data.clients,
+      appointments: data.appointments,
+      photos: data.photos,
+    },
+    null,
+    2
+  );
 }
 
 export function importLocalDataJson(jsonString: string): void {
@@ -565,4 +583,83 @@ export function importLocalDataJson(jsonString: string): void {
     photos: Array.isArray(parsed.photos) ? parsed.photos : [],
     followUps: Array.isArray(parsed.followUps) ? parsed.followUps : [],
   });
+}
+
+// ---- Realtime Sync (Web <-> iOS) ----
+
+export function subscribeToStudioChanges(onChange: () => void): () => void {
+  const sb = getSupabaseClient();
+  let debounceTimer: number | null = null;
+
+  const scheduleRefresh = () => {
+    if (debounceTimer) window.clearTimeout(debounceTimer);
+    debounceTimer = window.setTimeout(() => {
+      onChange();
+    }, 300);
+  };
+
+  const channel = sb
+    .channel('cora-studio-realtime')
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'appointments' },
+      scheduleRefresh
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'clients' },
+      scheduleRefresh
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'nail_types' },
+      scheduleRefresh
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'appointment_photos' },
+      scheduleRefresh
+    )
+    .subscribe();
+
+  return () => {
+    if (debounceTimer) window.clearTimeout(debounceTimer);
+    sb.removeChannel(channel);
+  };
+}
+
+// ---- iOS APNs Push Token Registration & Remote Trigger ----
+
+export async function registerDeviceToken(
+  token: string,
+  deviceName = 'iPhone'
+): Promise<void> {
+  const sb = getSupabaseClient();
+  const now = new Date().toISOString();
+  const { error } = await sb.from('device_tokens').upsert(
+    {
+      token,
+      platform: 'ios',
+      device_name: deviceName,
+      is_active: true,
+      updated_at: now,
+    },
+    { onConflict: 'token' }
+  );
+  if (error) throw new Error(error.message);
+}
+
+export async function triggerRemotePush(
+  title: string,
+  body: string,
+  data?: Record<string, unknown>
+): Promise<void> {
+  const sb = getSupabaseClient();
+  try {
+    await sb.functions.invoke('send-ios-push', {
+      body: { title, body, data },
+    });
+  } catch {
+    // Non-blocking: push notifications shouldn't interrupt booking flow
+  }
 }

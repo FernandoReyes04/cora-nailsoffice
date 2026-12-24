@@ -9,8 +9,15 @@ const config: CapacitorConfig = {
     backgroundColor: '#FAF6F2',
     preferredContentMode: 'mobile',
   },
-  server: {
-    androidScheme: 'https',
+  plugins: {
+    PushNotifications: {
+      presentationOptions: ['badge', 'sound', 'alert'],
+    },
+    LocalNotifications: {
+      smallIcon: 'ic_stat_icon_config_sample',
+      iconColor: '#C88A8E',
+      sound: 'default',
+    },
   },
 };
 

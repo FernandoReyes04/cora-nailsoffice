@@ -1,37 +1,60 @@
-# Guía para portar CORA — Nailsoffice a iPhone (Xcode)
+# Guía para compilar CORA — Nailsoffice en Xcode e instalar en iPhone
 
-Este proyecto está construido con **React + Vite + Capacitor**, lo que permite usar el mismo código tanto en **Web (PC y móvil)** como en una **app nativa para iPhone** mediante Xcode en tu Mac.
+El proyecto ya incluye la carpeta nativa `ios/`, sincronización en tiempo real con **Supabase** (Web ↔ iPhone) y soporte para **Notificaciones Locales y Push (APNs)**.
 
-## Requisitos en tu Mac
-1. **Xcode** instalado desde la App Store.
-2. **Node.js** (v20+) y **CocoaPods** (`brew install cocoapods`).
-3. Tu proyecto copiado o clonado en la Mac.
+---
 
-## Pasos para abrir en Xcode e instalar en iPhone
+## 1. Abrir en tu Mac (3 comandos)
+
+En tu Mac, clona o actualiza el repositorio desde GitHub y ejecuta:
 
 ```bash
-# 1. Instalar dependencias
+git clone https://github.com/FernandoReyes04/cora-nailsoffice.git
+cd cora-nailsoffice
 npm install
-
-# 2. Compilar la versión web optimizada
 npm run build
-
-# 3. Generar el proyecto nativo de iOS (solo la primera vez)
-npx cap add ios
-
-# 4. Sincronizar los cambios web hacia el proyecto iOS (cada vez que actualices la app)
 npx cap sync ios
-
-# 5. Abrir directamente en Xcode
 npx cap open ios
 ```
 
-## Dentro de Xcode
-1. Selecciona el target **App** > pestaña **Signing & Capabilities** y elige tu cuenta de Apple ID (Team).
-2. En `Info.plist`, agrega los permisos si deseas tomar fotos de referencia directamente con la cámara:
-   - `NSCameraUsageDescription`: "CORA necesita acceso a la cámara para tomar fotos de referencia de uñas."
-   - `NSPhotoLibraryUsageDescription`: "CORA necesita acceso a tu galería para anexar fotos al expediente de tus clientas."
-3. Conecta tu iPhone por cable (o elige un simulador de iPhone) y presiona **Run (⌘R)**.
+> `npx cap sync ios` vincula los plugins Swift Package Manager (`PushNotifications`, `LocalNotifications`, `StatusBar`, `Haptics`) y abre automáticamente `ios/App/App.xcodeproj` en **Xcode**.
 
-## Sincronización entre PC y iPhone
-Al configurar tus credenciales de **Supabase** (`.env` o en la pestaña **Ajustes** de la app), todas las citas, expedientes, tipos de uñas y fotos de referencia se sincronizan automáticamente en la nube entre tu computadora y tu iPhone.
+---
+
+## 2. Configurar firma y correr en tu iPhone (Xcode)
+
+1. En Xcode, selecciona el proyecto **App** (icono azul a la izquierda) → target **App** → pestaña **Signing & Capabilities**.
+2. En **Team**, selecciona tu cuenta de Apple ID.
+3. Si el Bundle Identifier `com.cora.nailsoffice` marca conflicto, cámbialo por uno único (ej. `com.fernando.cora.nailsoffice`).
+4. Conecta tu iPhone por cable USB, selecciónalo arriba como destino y presiona **Run (⌘R)**.
+5. En tu iPhone (primera vez con cuenta gratuita): ve a **Ajustes → General → VPN y gestión de dispositivos** y confía en tu certificado de desarrollador.
+
+---
+
+## 3. Notificaciones en iPhone
+
+### A) Recordatorios Locales Automáticos (funcionan de inmediato, incluso con Apple ID gratis)
+- Al abrir la app en iPhone, te pedirá permiso para notificaciones.
+- Cada cita agendada (desde iPhone o desde la Web vía sincronización en tiempo real) programa automáticamente recordatorios nativos **1 hora antes** y **30 minutos antes** de la cita.
+- En la pestaña **Ajustes** (dentro de la app iOS) tienes el botón **"Probar notificación (3s)"** para verificarlo al instante.
+
+### B) Notificaciones Push Remotas APNs (Web → iPhone, requiere cuenta Apple Developer)
+La base de datos (`device_tokens`) y la Edge Function (`send-ios-push`) ya están desplegadas en tu Supabase. Para activar push remotas cuando se agende desde la Web:
+
+1. En Xcode → **Signing & Capabilities** → clic en **+ Capability** → agrega **Push Notifications** y **Background Modes** (marca *Remote notifications*).
+2. En [Apple Developer Portal](https://developer.apple.com/account/resources/authkeys/list) crea una llave **APNs (.p8)** y anota:
+   - Contenido del archivo `.p8`
+   - **Key ID** (10 caracteres)
+   - **Team ID** (10 caracteres)
+3. En tu proyecto de Supabase (`CORA Nailsoffice`) → **Edge Functions → Secrets**, agrega:
+   - `APNS_KEY_P8` = contenido completo de tu archivo `.p8`
+   - `APNS_KEY_ID` = tu Key ID
+   - `APNS_TEAM_ID` = tu Team ID
+   - `APNS_BUNDLE_ID` = tu Bundle Identifier (ej. `com.cora.nailsoffice`)
+   - `APNS_SANDBOX` = `true` (para pruebas desde Xcode) o `false` (para TestFlight / App Store)
+
+---
+
+## 4. Sincronización Web ↔ iPhone
+- Tanto la versión web (https://fernandoreyes04.github.io/cora-nailsoffice/) como la app de iPhone apuntan al mismo proyecto de **Supabase (`CORA Nailsoffice`)**.
+- Todos los cambios en citas, clientas, anticipos, tipos de uñas y fotos de referencia se sincronizan automáticamente en tiempo real.

@@ -17,8 +17,16 @@ import {
   saveAppointment,
   saveClient,
   saveNailType,
+  subscribeToStudioChanges,
+  triggerRemotePush,
   uploadAppointmentPhoto,
 } from './lib/repository';
+import {
+  initNativeIOS,
+  isNativeIOS,
+  syncAppointmentReminders,
+} from './lib/iosNotifications';
+import { formatTime12h } from './lib/scheduleUtils';
 import { AgendaView } from './components/AgendaView';
 import { AppointmentModal } from './components/AppointmentModal';
 import { ClientsView } from './components/ClientsView';
@@ -67,8 +75,8 @@ export function App() {
     window.setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 2800);
   }, []);
 
-  const refreshData = useCallback(async () => {
-    setLoading(true);
+  const refreshData = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setLoadError(null);
     try {
       const data = await loadAllData();
@@ -83,13 +91,29 @@ export function App() {
           : 'No se pudieron cargar los datos del estudio.'
       );
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    refreshData();
-  }, [refreshData]);
+    refreshData(false);
+    initNativeIOS((title, body) => {
+      showToast(`${title}: ${body}`);
+    });
+    const unsubscribe = subscribeToStudioChanges(() => {
+      refreshData(true);
+    });
+    return () => {
+      unsubscribe();
+    };
+  }, [refreshData, showToast]);
+
+  // Keep native iPhone local reminders synced whenever appointments or clients change
+  useEffect(() => {
+    if (!loading) {
+      syncAppointmentReminders(appointments, clients);
+    }
+  }, [appointments, clients, loading]);
 
   // ---- Modal Openers ----
 
@@ -154,6 +178,19 @@ export function App() {
     }
 
     showToast(payload.id ? 'Cita actualizada' : 'Cita agendada correctamente');
+
+    // If created/updated from Web, notify registered iPhone via APNs Edge Function
+    if (!isNativeIOS() && !payload.id) {
+      const clientName =
+        newClient?.name ??
+        clients.find((c) => c.id === resolvedClientId)?.name ??
+        'Nueva clienta';
+      triggerRemotePush(
+        'Nueva cita agendada ✨',
+        `${clientName} · ${savedAppt.nailTypeName} (${savedAppt.date} a las ${formatTime12h(savedAppt.startTime)})`,
+        { appointmentId: savedAppt.id }
+      );
+    }
   };
 
   const handleDeleteAppointment = async (id: string) => {
