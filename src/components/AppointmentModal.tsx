@@ -355,20 +355,20 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                   onChange={(e) => setNewClientName(e.target.value)}
                   className="w-full rounded-xl border border-[#E8DDD3] bg-[#FAF6F2] px-3.5 py-2.5 text-sm text-[#2C221E] placeholder-[#9E8F88] focus:border-[#C88A8E] focus:bg-white focus:outline-none"
                 />
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2">
                   <input
                     type="tel"
                     placeholder="WhatsApp / Teléfono"
                     value={newClientPhone}
                     onChange={(e) => setNewClientPhone(e.target.value)}
-                    className="w-full rounded-xl border border-[#E8DDD3] bg-[#FAF6F2] px-3.5 py-2.5 text-sm text-[#2C221E] placeholder-[#9E8F88] focus:border-[#C88A8E] focus:bg-white focus:outline-none"
+                    className="w-full min-w-0 rounded-xl border border-[#E8DDD3] bg-[#FAF6F2] px-3.5 py-2.5 text-sm text-[#2C221E] placeholder-[#9E8F88] focus:border-[#C88A8E] focus:bg-white focus:outline-none"
                   />
                   <input
                     type="text"
                     placeholder="Instagram (@usuario)"
                     value={newClientIg}
                     onChange={(e) => setNewClientIg(e.target.value)}
-                    className="w-full rounded-xl border border-[#E8DDD3] bg-[#FAF6F2] px-3.5 py-2.5 text-sm text-[#2C221E] placeholder-[#9E8F88] focus:border-[#C88A8E] focus:bg-white focus:outline-none"
+                    className="w-full min-w-0 rounded-xl border border-[#E8DDD3] bg-[#FAF6F2] px-3.5 py-2.5 text-sm text-[#2C221E] placeholder-[#9E8F88] focus:border-[#C88A8E] focus:bg-white focus:outline-none"
                   />
                 </div>
                 <input
@@ -602,8 +602,8 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-3 pt-1">
-              <div>
+            <div className="grid grid-cols-1 gap-3 pt-1 min-[360px]:grid-cols-2">
+              <div className="min-w-0">
                 <span className="mb-1 block text-xs text-[#7A6B65]">Precio (MXN)</span>
                 <div className="relative">
                   <DollarSign className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C9A46B]" />
@@ -613,16 +613,16 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                     step="10"
                     value={price}
                     onChange={(e) => setPrice(e.target.value)}
-                    className="w-full rounded-xl border border-[#E8DDD3] bg-[#FAF6F2] py-2.5 pl-9 pr-3 text-sm font-semibold text-[#2C221E] focus:border-[#C88A8E] focus:bg-white focus:outline-none"
+                    className="w-full min-w-0 rounded-xl border border-[#E8DDD3] bg-[#FAF6F2] py-2.5 pl-9 pr-3 text-sm font-semibold text-[#2C221E] focus:border-[#C88A8E] focus:bg-white focus:outline-none"
                   />
                 </div>
               </div>
-              <div>
+              <div className="min-w-0">
                 <span className="mb-1 block text-xs text-[#7A6B65]">Estado</span>
                 <select
                   value={status}
                   onChange={(e) => setStatus(e.target.value as AppointmentStatus)}
-                  className="w-full rounded-xl border border-[#E8DDD3] bg-[#FAF6F2] px-3 py-2.5 text-sm font-medium text-[#2C221E] focus:border-[#C88A8E] focus:bg-white focus:outline-none"
+                  className="w-full min-w-0 rounded-xl border border-[#E8DDD3] bg-[#FAF6F2] px-3 py-2.5 text-sm font-medium text-[#2C221E] focus:border-[#C88A8E] focus:bg-white focus:outline-none"
                 >
                   <option value="scheduled">Agendada</option>
                   <option value="confirmed">Confirmada</option>
@@ -666,8 +666,8 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
 
               {depositPaid && (
                 <div className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <div className="relative flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative min-w-[130px] flex-1">
                       <DollarSign className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C9A46B]" />
                       <input
                         type="number"
@@ -676,10 +676,10 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                         placeholder="Monto de anticipo"
                         value={depositAmount}
                         onChange={(e) => setDepositAmount(e.target.value)}
-                        className="w-full rounded-xl border border-[#E8DDD3] bg-white py-2 pl-9 pr-3 text-sm font-semibold text-[#2C221E] focus:border-[#C88A8E] focus:outline-none"
+                        className="w-full min-w-0 rounded-xl border border-[#E8DDD3] bg-white py-2 pl-9 pr-3 text-sm font-semibold text-[#2C221E] focus:border-[#C88A8E] focus:outline-none"
                       />
                     </div>
-                    <div className="flex gap-1">
+                    <div className="flex shrink-0 gap-1">
                       {[100, 150, 200].map((preset) => (
                         <button
                           key={preset}
