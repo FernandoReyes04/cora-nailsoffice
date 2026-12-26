@@ -14,7 +14,6 @@ import {
   Phone,
   RefreshCw,
   ShieldCheck,
-  Sparkles,
   User as UserIcon,
 } from 'lucide-react';
 import { getSupabaseClient } from '../lib/supabase';
@@ -63,9 +62,6 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   // Form fields
   const [inviteCode, setInviteCode] = useState('');
   const [fullName, setFullName] = useState(pendingProfile?.fullName ?? '');
-  const [studioName, setStudioName] = useState(
-    pendingProfile?.studioName || 'CORA — Nailsoffice'
-  );
   const [phone, setPhone] = useState(pendingProfile?.phone ?? '');
   const [email, setEmail] = useState(pendingOnboardingUser?.email ?? '');
   const [password, setPassword] = useState('');
@@ -89,7 +85,6 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   useEffect(() => {
     if (pendingProfile) {
       setFullName(pendingProfile.fullName || '');
-      setStudioName(pendingProfile.studioName || 'CORA — Nailsoffice');
       setPhone(pendingProfile.phone || '');
     }
   }, [pendingProfile]);
@@ -337,7 +332,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
     try {
       const updated = await confirmProfileOnboarding({
         fullName: fullName.trim(),
-        studioName: studioName.trim() || 'CORA — Nailsoffice',
+        studioName: 'CORA — Nailsoffice',
         phone: phone.trim(),
       });
       onOnboardingComplete?.(updated);
@@ -424,28 +419,13 @@ export const AuthGate: React.FC<AuthGateProps> = ({
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-[#7A6B65]">
-                Nombre del estudio
-              </label>
-              <div className="relative">
-                <Sparkles className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C9A46B]" />
-                <input
-                  type="text"
-                  value={studioName}
-                  onChange={(e) => setStudioName(e.target.value)}
-                  placeholder="CORA — Nailsoffice"
-                  className="w-full rounded-2xl border border-white/80 bg-white/80 py-2.5 pl-10 pr-3.5 text-sm text-[#2C221E] focus:border-[#C88A8E] focus:bg-white focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-[#7A6B65]">
-                Teléfono / WhatsApp del estudio
+                Tu teléfono / WhatsApp *
               </label>
               <div className="relative">
                 <Phone className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C88A8E]" />
                 <input
                   type="tel"
+                  required
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="55 1234 5678"
