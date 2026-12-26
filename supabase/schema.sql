@@ -149,6 +149,31 @@ grant execute on function private.is_active_studio_member() to authenticated;
 revoke all on function private.is_studio_admin() from public, anon;
 grant execute on function private.is_studio_admin() to authenticated;
 
+create or replace function private.current_user_role()
+returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select role from public.profiles where id = (select auth.uid());
+$$;
+
+create or replace function private.current_user_is_active()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select is_active from public.profiles where id = (select auth.uid());
+$$;
+
+revoke all on function private.current_user_role() from public, anon;
+grant execute on function private.current_user_role() to authenticated;
+revoke all on function private.current_user_is_active() from public, anon;
+grant execute on function private.current_user_is_active() to authenticated;
+
 -- 10. Triggers de servidor en auth.users: bloquean registros sin código válido
 create or replace function private.validate_studio_invite_before_signup()
 returns trigger
@@ -255,8 +280,8 @@ create policy "profiles_update_self_or_admin" on public.profiles
     private.is_studio_admin()
     or (
       (select auth.uid()) = id
-      and role = (select p.role from public.profiles p where p.id = (select auth.uid()))
-      and is_active = (select p.is_active from public.profiles p where p.id = (select auth.uid()))
+      and role = private.current_user_role()
+      and is_active = private.current_user_is_active()
     )
   );
 
