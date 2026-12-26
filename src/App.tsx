@@ -151,6 +151,22 @@ export function App() {
       if (event === 'SIGNED_OUT') {
         setIsPasswordRecovery(false);
       }
+      // Clean PKCE ?code= or hash tokens from URL after email verification redirect
+      if (
+        (event === 'SIGNED_IN' || event === 'USER_UPDATED') &&
+        (window.location.search.includes('code=') ||
+          window.location.hash.includes('access_token='))
+      ) {
+        try {
+          window.history.replaceState(
+            {},
+            document.title,
+            `${window.location.origin}${window.location.pathname}`
+          );
+        } catch {
+          // ignore
+        }
+      }
       hydrateSession(session?.user ?? null);
     });
 

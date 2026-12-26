@@ -269,6 +269,54 @@ export const AuthGate: React.FC<AuthGateProps> = ({
     }
   };
 
+  const handleVerifyAndContinue = async (silent = false) => {
+    if (!email.trim() || !password) {
+      if (!silent) {
+        resetMessages();
+        setScreen('login');
+      }
+      return;
+    }
+    if (!silent) {
+      resetMessages();
+      setLoading(true);
+    }
+    try {
+      const sb = getSupabaseClient();
+      const { error } = await sb.auth.signInWithPassword({
+        email: email.trim().toLowerCase(),
+        password,
+      });
+      if (error && !silent) {
+        if (error.message.toLowerCase().includes('email not confirmed')) {
+          setInfoMsg(
+            'Aún no detectamos la confirmación. Abre el enlace en tu correo y vuelve a tocar este botón.'
+          );
+        } else {
+          setScreen('login');
+        }
+      }
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  };
+
+  // Auto-check email verification as soon as the user switches back to Safari from their Mail app
+  useEffect(() => {
+    if (screen !== 'verify' || !email.trim() || !password) return;
+    const onReturn = () => {
+      if (document.visibilityState === 'visible') {
+        handleVerifyAndContinue(true);
+      }
+    };
+    document.addEventListener('visibilitychange', onReturn);
+    window.addEventListener('focus', onReturn);
+    return () => {
+      document.removeEventListener('visibilitychange', onReturn);
+      window.removeEventListener('focus', onReturn);
+    };
+  }, [screen, email, password]);
+
   const handleResendVerification = async () => {
     if (resendCooldown > 0 || !email.trim()) return;
     resetMessages();
@@ -515,9 +563,14 @@ export const AuthGate: React.FC<AuthGateProps> = ({
           <p className="truncate rounded-xl bg-white/80 px-3 py-2 text-xs font-bold text-[#2C221E]">
             {email || 'tu correo electrónico'}
           </p>
-          <p className="text-[11px] leading-relaxed text-[#7A6B65]">
-            Por seguridad, el acceso a la plataforma está bloqueado hasta que confirmes tu dirección de correo. Revisa también tu carpeta de <strong>Spam</strong>.
-          </p>
+          <div className="space-y-1.5 rounded-2xl bg-[#FAF6F2]/90 p-3 text-left text-[11px] leading-relaxed text-[#6B5B55]">
+            <p>
+              <strong>1.</strong> Abre el correo (revisa también <em>Spam</em>) y toca el enlace de confirmación.
+            </p>
+            <p>
+              <strong>2.</strong> Si el enlace te redirige aquí, entrarás automáticamente. Si abriste el enlace desde otra app, <strong>solo regresa a esta pestaña</strong> y te daremos acceso al instante.
+            </p>
+          </div>
         </div>
 
         {errorMsg && <ErrorBanner message={errorMsg} />}
@@ -526,14 +579,14 @@ export const AuthGate: React.FC<AuthGateProps> = ({
         <div className="mt-4 space-y-2.5">
           <button
             type="button"
-            onClick={() => {
-              resetMessages();
-              setScreen('login');
-            }}
-            className="glass-tahoe-primary flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-xs font-semibold text-white transition active:scale-[0.98]"
+            disabled={loading}
+            onClick={() => handleVerifyAndContinue(false)}
+            className="glass-tahoe-primary flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-xs font-semibold text-white transition active:scale-[0.98] disabled:opacity-50"
           >
             <CheckCircle2 className="h-4 w-4" />
-            Ya verifiqué mi correo · Iniciar sesión
+            {loading
+              ? 'Verificando confirmación...'
+              : 'Ya confirmé mi correo · Entrar ahora'}
           </button>
 
           <button
@@ -546,6 +599,17 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             {resendCooldown > 0
               ? `Reenviar en ${resendCooldown}s`
               : 'Reenviar correo de verificación'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              resetMessages();
+              setScreen('login');
+            }}
+            className="w-full py-1.5 text-center text-[11px] font-semibold text-[#8E7D76] hover:text-[#2C221E]"
+          >
+            Volver a iniciar sesión con otra cuenta
           </button>
         </div>
       </AuthShell>
