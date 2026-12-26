@@ -80,7 +80,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
     !editingAppointment && !initialClientId && clients.length === 0
   );
   const [clientId, setClientId] = useState(
-    editingAppointment?.clientId ?? initialClientId ?? clients[0]?.id ?? ''
+    editingAppointment?.clientId || initialClientId || clients[0]?.id || ''
   );
   const [clientSearch, setClientSearch] = useState('');
   const [newClientName, setNewClientName] = useState('');
@@ -129,6 +129,12 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const formScrollRef = useRef<HTMLFormElement>(null);
+
+  const showFormError = (msg: string) => {
+    setErrorMsg(msg);
+    formScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const existingPhotos = useMemo(
     () =>
@@ -217,17 +223,19 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
     setErrorMsg(null);
 
     if (conflict.hasConflict) {
-      setErrorMsg('Este horario se empalma con otra cita. Elige un espacio disponible.');
+      showFormError('Este horario se empalma con otra cita. Elige un espacio disponible.');
       return;
     }
 
+    const effectiveClientId = clientId || filteredClients[0]?.id || clients[0]?.id || '';
+
     if (isNewClient) {
       if (!newClientName.trim()) {
-        setErrorMsg('Ingresa el nombre de la clienta.');
+        showFormError('Ingresa el nombre de la clienta.');
         return;
       }
-    } else if (!clientId) {
-      setErrorMsg('Selecciona una clienta o registra una nueva.');
+    } else if (!effectiveClientId) {
+      showFormError('Selecciona una clienta o registra una nueva.');
       return;
     }
 
@@ -236,7 +244,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
       await onSaveAppointment(
         {
           id: editingAppointment?.id,
-          clientId: isNewClient ? '' : clientId,
+          clientId: isNewClient ? '' : effectiveClientId,
           nailTypeId: nailTypeId || null,
           nailTypeName: nailTypeName || 'Personalizado',
           date,
@@ -260,7 +268,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
       );
       onClose();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Error al guardar la cita.');
+      showFormError(err instanceof Error ? err.message : 'Error al guardar la cita.');
     } finally {
       setSaving(false);
     }
@@ -319,7 +327,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
         </div>
 
         {/* Scrollable Form */}
-        <form onSubmit={handleSubmit} className="relative z-10 flex-1 overflow-y-auto overflow-x-hidden px-4 py-3.5 space-y-3.5 sm:px-5 sm:py-4 sm:space-y-4">
+        <form ref={formScrollRef} onSubmit={handleSubmit} className="relative z-10 flex-1 overflow-y-auto overflow-x-hidden px-4 py-3.5 space-y-3.5 sm:px-5 sm:py-4 sm:space-y-4">
           {errorMsg && (
             <div className="flex items-start gap-2.5 rounded-2xl border border-[#E6A4A8] bg-[#FDF1F1]/85 px-4 py-3 text-sm text-[#8F3A3A] backdrop-blur-md">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
