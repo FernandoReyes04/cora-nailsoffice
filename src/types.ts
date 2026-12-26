@@ -78,3 +78,14 @@ export interface ConflictResult {
 }
 
 export type AppTab = 'agenda' | 'clients' | 'metrics' | 'settings';
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  fullName: string;
+  studioName: string;
+  phone: string;
+  onboardingCompleted: boolean;
+  createdAt: string;
+  updatedAt: string;
+}

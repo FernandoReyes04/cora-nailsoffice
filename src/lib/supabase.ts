@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-// Public publishable project config (safe for browser & iOS client bundles)
+// Public publishable project config (safe for browser bundles; all access is enforced by RLS + Auth JWT)
 const DEFAULT_SUPABASE_URL = 'https://kctysimznztnfsuvjkht.supabase.co';
 const DEFAULT_SUPABASE_KEY = 'sb_publishable_ZVRRR8kprkPH9xxffwbczw_bRis33Ba';
 
@@ -31,7 +31,12 @@ export function getSupabaseClient(): SupabaseClient {
   if (cachedClient) return cachedClient;
   const cfg = getSupabaseConfig();
   cachedClient = createClient(cfg.url, cfg.anonKey, {
-    auth: { persistSession: false },
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true,
+      flowType: 'pkce',
+    },
   });
   return cachedClient;
 }

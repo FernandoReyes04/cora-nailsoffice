@@ -1,29 +1,28 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Download,
   Edit3,
   HardDrive,
+  LogOut,
   Plus,
+  ShieldCheck,
   Sparkles,
   Trash2,
-  Upload,
 } from 'lucide-react';
-import {
-  clearAllLocalData,
-  exportLocalDataJson,
-  importLocalDataJson,
-} from '../lib/repository';
+import { clearAllStudioData, exportStudioDataJson } from '../lib/repository';
 import { formatCurrency, formatDuration } from '../lib/scheduleUtils';
 import { useGlassDialog } from './GlassDialogContext';
-import type { NailType } from '../types';
+import type { NailType, UserProfile } from '../types';
 
 interface SettingsViewProps {
   nailTypes: NailType[];
+  profile: UserProfile;
   onSaveNailType: (
     payload: Omit<NailType, 'id' | 'createdAt'> & { id?: string }
   ) => Promise<void>;
   onDeleteNailType: (id: string) => Promise<void>;
   onReloadAll: () => Promise<void>;
+  onSignOut: () => Promise<void>;
 }
 
 const EDITORIAL_SWATCHES = [
@@ -39,18 +38,19 @@ const EDITORIAL_SWATCHES = [
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   nailTypes,
+  profile,
   onSaveNailType,
   onDeleteNailType,
   onReloadAll,
+  onSignOut,
 }) => {
-  const { confirm, alert } = useGlassDialog();
+  const { confirm } = useGlassDialog();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [durationMin, setDurationMin] = useState(150);
   const [price, setPrice] = useState('500');
   const [color, setColor] = useState(EDITORIAL_SWATCHES[0]);
   const [savingService, setSavingService] = useState(false);
-  const importInputRef = useRef<HTMLInputElement>(null);
 
   const startEdit = (nt: NailType) => {
     setEditingId(nt.id);
@@ -91,18 +91,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     const ok = await confirm({
       title: 'Empezar en blanco',
       message:
-        'Se vaciarán todas las clientas, citas y fotos sincronizadas para iniciar desde cero. Tu catálogo de tipos de uñas se conservará.',
+        'Se vaciarán todas las clientas, citas y fotos de tu cuenta para iniciar desde cero. Tu catálogo de tipos de uñas se conservará.',
       confirmLabel: 'Sí, vaciar todo',
       cancelLabel: 'Cancelar',
       tone: 'danger',
     });
     if (!ok) return;
-    await clearAllLocalData();
+    await clearAllStudioData();
     await onReloadAll();
   };
 
   const handleExport = async () => {
-    const json = await exportLocalDataJson();
+    const json = await exportStudioDataJson();
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -112,24 +112,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     URL.revokeObjectURL(url);
   };
 
-  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const text = await file.text();
-      importLocalDataJson(text);
-      await onReloadAll();
-    } catch (err) {
-      await alert({
-        title: 'Archivo no válido',
-        message:
-          err instanceof Error ? err.message : 'No se pudo importar el respaldo.',
-      });
-    } finally {
-      e.target.value = '';
-    }
-  };
-
   return (
     <div className="space-y-6">
       <div>
@@ -137,8 +119,42 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           Configuración del Estudio
         </p>
         <h2 className="font-editorial text-2xl font-semibold text-[#2C221E]">
-          Catálogo de Servicios y Datos Locales
+          Servicios, Cuenta y Seguridad
         </h2>
+      </div>
+
+      {/* Verified Account & Security Card */}
+      <div className="rounded-3xl border border-[#E8DDD3] bg-white p-5 shadow-2xs">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#EAF1E9] text-[#4F6B4C]">
+              <ShieldCheck className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="truncate text-sm font-bold text-[#2C221E]">
+                  {profile.fullName || 'Cuenta verificada'}
+                </p>
+                <span className="rounded-full bg-[#EAF1E9] px-2 py-0.5 text-[10px] font-semibold text-[#4F6B4C]">
+                  Verificada
+                </span>
+              </div>
+              <p className="truncate text-xs text-[#7A6B65]">{profile.email}</p>
+              <p className="mt-0.5 text-[11px] text-[#9E8F88]">
+                {profile.studioName} {profile.phone ? `· ${profile.phone}` : ''}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E8C8CB] bg-[#FDF1F1] px-4 py-2.5 text-xs font-semibold text-[#8F3A3A] transition hover:bg-[#F9E3E3]"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            Cerrar sesión
+          </button>
+        </div>
       </div>
 
       {/* Customizable Nail Types Catalog */}
@@ -300,7 +316,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               Respaldo de Datos
             </h3>
             <p className="text-xs text-[#9E8F88]">
-              Tus datos están sincronizados en tiempo real en todos tus dispositivos. Aquí puedes exportar un respaldo o vaciar los registros.
+              Tu información está protegida con acceso privado por cuenta y sincronizada en tiempo real.
             </p>
           </div>
         </div>
@@ -314,22 +330,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <Download className="h-3.5 w-3.5" />
             Exportar respaldo (.json)
           </button>
-
-          <button
-            type="button"
-            onClick={() => importInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E8DDD3] bg-[#FAF6F2] px-4 py-2.5 text-xs font-semibold text-[#2C221E] transition hover:bg-[#F3ECE4]"
-          >
-            <Upload className="h-3.5 w-3.5" />
-            Importar respaldo
-          </button>
-          <input
-            ref={importInputRef}
-            type="file"
-            accept="application/json"
-            onChange={handleImport}
-            className="hidden"
-          />
 
           <button
             type="button"

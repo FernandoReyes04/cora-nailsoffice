@@ -1,19 +1,23 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import type { User } from '@supabase/supabase-js';
 import { format } from 'date-fns';
 import {
   BarChart3,
   CalendarDays,
+  LogOut,
   Plus,
   Settings,
   Sparkles,
   Users,
 } from 'lucide-react';
+import { getSupabaseClient } from './lib/supabase';
 import {
   deleteAppointment,
   deleteAppointmentPhoto,
   deleteClient,
   deleteNailType,
   loadAllData,
+  loadOrCreateProfile,
   notifyStudioSync,
   saveAppointment,
   saveClient,
@@ -23,7 +27,9 @@ import {
 } from './lib/repository';
 import { AgendaView } from './components/AgendaView';
 import { AppointmentModal } from './components/AppointmentModal';
+import { AuthGate } from './components/AuthGate';
 import { ClientsView } from './components/ClientsView';
+import { useGlassDialog } from './components/GlassDialogContext';
 import { MetricsView } from './components/MetricsView';
 import { SettingsView } from './components/SettingsView';
 import type {
@@ -32,6 +38,7 @@ import type {
   AppointmentPhoto,
   Client,
   NailType,
+  UserProfile,
 } from './types';
 
 const NAV_ITEMS: { id: AppTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -42,6 +49,14 @@ const NAV_ITEMS: { id: AppTab; label: string; icon: React.ComponentType<{ classN
 ];
 
 export function App() {
+  const { confirm } = useGlassDialog();
+
+  // Authentication & Onboarding state
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
+
   const [activeTab, setActiveTab] = useState<AppTab>('agenda');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -69,6 +84,82 @@ export function App() {
     window.setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 2800);
   }, []);
 
+  const clearInMemoryState = useCallback(() => {
+    setNailTypes([]);
+    setClients([]);
+    setAppointments([]);
+    setPhotos([]);
+    setSelectedClientId(null);
+    setModalOpen(false);
+  }, []);
+
+  const handleSignOut = useCallback(async () => {
+    const sb = getSupabaseClient();
+    await sb.auth.signOut();
+    setAuthUser(null);
+    setProfile(null);
+    setIsPasswordRecovery(false);
+    clearInMemoryState();
+  }, [clearInMemoryState]);
+
+  const handleSignOutWithConfirm = useCallback(async () => {
+    const ok = await confirm({
+      title: 'Cerrar sesión',
+      message: '¿Deseas cerrar tu sesión en este dispositivo?',
+      confirmLabel: 'Cerrar sesión',
+      cancelLabel: 'Cancelar',
+      tone: 'primary',
+    });
+    if (ok) {
+      await handleSignOut();
+    }
+  }, [confirm, handleSignOut]);
+
+  // Listen to Supabase Auth session & email verification state
+  useEffect(() => {
+    const sb = getSupabaseClient();
+    let mounted = true;
+
+    const hydrateSession = async (user: User | null) => {
+      if (!mounted) return;
+      if (!user || !user.email_confirmed_at) {
+        setAuthUser(null);
+        setProfile(null);
+        clearInMemoryState();
+        setAuthLoading(false);
+        return;
+      }
+      setAuthUser(user);
+      try {
+        const loadedProfile = await loadOrCreateProfile(user);
+        if (mounted) setProfile(loadedProfile);
+      } catch {
+        if (mounted) setProfile(null);
+      } finally {
+        if (mounted) setAuthLoading(false);
+      }
+    };
+
+    sb.auth.getSession().then(({ data }) => {
+      hydrateSession(data.session?.user ?? null);
+    });
+
+    const { data: sub } = sb.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsPasswordRecovery(true);
+      }
+      if (event === 'SIGNED_OUT') {
+        setIsPasswordRecovery(false);
+      }
+      hydrateSession(session?.user ?? null);
+    });
+
+    return () => {
+      mounted = false;
+      sub.subscription.unsubscribe();
+    };
+  }, [clearInMemoryState]);
+
   const refreshData = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     setLoadError(null);
@@ -89,15 +180,20 @@ export function App() {
     }
   }, []);
 
+  const isFullyAuthorized = Boolean(
+    authUser && authUser.email_confirmed_at && profile?.onboardingCompleted && !isPasswordRecovery
+  );
+
   useEffect(() => {
+    if (!isFullyAuthorized || !authUser) return;
     refreshData(false);
-    const unsubscribe = subscribeToStudioChanges(() => {
+    const unsubscribe = subscribeToStudioChanges(authUser.id, () => {
       refreshData(true);
     });
     return () => {
       unsubscribe();
     };
-  }, [refreshData]);
+  }, [isFullyAuthorized, authUser, refreshData]);
 
   // ---- Modal Openers ----
 
@@ -261,6 +357,52 @@ export function App() {
     showToast('Servicio eliminado');
   };
 
+  // ==================== STRICT SECURITY ACCESS GATE ====================
+  if (authLoading) {
+    return (
+      <div className="flex min-h-dvh flex-col items-center justify-center bg-[#FAF6F2] text-[#2C221E]">
+        <img
+          src="./icon-192.png"
+          alt="CORA Nailsoffice"
+          className="mb-3 h-14 w-14 animate-pulse rounded-2xl object-cover shadow-md"
+        />
+        <p className="font-editorial text-xl text-[#2C221E]">
+          Verificando acceso seguro...
+        </p>
+      </div>
+    );
+  }
+
+  if (isPasswordRecovery) {
+    return (
+      <AuthGate
+        isPasswordRecovery
+        onPasswordUpdated={() => {
+          setIsPasswordRecovery(false);
+          showToast('Contraseña actualizada');
+        }}
+      />
+    );
+  }
+
+  if (!authUser || !authUser.email_confirmed_at) {
+    return <AuthGate />;
+  }
+
+  if (!profile || !profile.onboardingCompleted) {
+    return (
+      <AuthGate
+        pendingOnboardingUser={authUser}
+        pendingProfile={profile}
+        onOnboardingComplete={(updated) => {
+          setProfile(updated);
+          showToast('¡Bienvenida a CORA Nailsoffice!');
+        }}
+        onSignOut={handleSignOut}
+      />
+    );
+  }
+
   return (
     <div className="min-h-dvh bg-[#FAF6F2] text-[#2C221E] md:flex">
       {/* ==================== DESKTOP SIDEBAR ==================== */}
@@ -316,6 +458,23 @@ export function App() {
             );
           })}
         </nav>
+
+        <div className="border-t border-[#EFE7DF] p-4 space-y-2">
+          <div className="truncate px-1">
+            <p className="truncate text-xs font-bold text-[#2C221E]">
+              {profile.fullName || 'Mi estudio'}
+            </p>
+            <p className="truncate text-[10px] text-[#9E8F88]">{profile.email}</p>
+          </div>
+          <button
+            type="button"
+            onClick={handleSignOutWithConfirm}
+            className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[#E8DDD3] bg-[#FAF6F2] px-3.5 py-2 text-xs font-semibold text-[#7A6B65] transition hover:bg-[#FDF1F1] hover:text-[#A65353]"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            Cerrar sesión
+          </button>
+        </div>
       </aside>
 
       {/* ==================== MAIN CONTENT AREA ==================== */}
@@ -415,9 +574,11 @@ export function App() {
               {activeTab === 'settings' && (
                 <SettingsView
                   nailTypes={nailTypes}
+                  profile={profile}
                   onSaveNailType={handleSaveNailType}
                   onDeleteNailType={handleDeleteNailType}
                   onReloadAll={refreshData}
+                  onSignOut={handleSignOutWithConfirm}
                 />
               )}
             </>
