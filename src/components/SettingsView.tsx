@@ -6,7 +6,9 @@ import {
   Edit3,
   HardDrive,
   KeyRound,
+  Link2,
   LogOut,
+  MessageCircle,
   Plus,
   ShieldAlert,
   ShieldCheck,
@@ -75,6 +77,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [inviteRole, setInviteRole] = useState<UserRole>('staff');
   const [creatingInvite, setCreatingInvite] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copiedLinkId, setCopiedLinkId] = useState<string | null>(null);
 
   const loadAdminData = useCallback(async () => {
     if (!isAdmin) return;
@@ -106,6 +109,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
   };
 
+  const buildInviteLink = (code: string) =>
+    `${window.location.origin}${window.location.pathname}?invite=${encodeURIComponent(code)}`;
+
   const handleCopyCode = async (invite: StudioInvite) => {
     try {
       await navigator.clipboard.writeText(invite.code);
@@ -114,6 +120,25 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     } catch {
       // ignore
     }
+  };
+
+  const handleCopyLink = async (invite: StudioInvite) => {
+    try {
+      await navigator.clipboard.writeText(buildInviteLink(invite.code));
+      setCopiedLinkId(invite.id);
+      window.setTimeout(
+        () => setCopiedLinkId((c) => (c === invite.id ? null : c)),
+        2000
+      );
+    } catch {
+      // ignore
+    }
+  };
+
+  const getWhatsAppInviteUrl = (invite: StudioInvite) => {
+    const link = buildInviteLink(invite.code);
+    const text = `¡Hola! ✨ Te invito a unirte al equipo de CORA — Nailsoffice.\n\nCrea tu cuenta con este enlace exclusivo (1 solo uso):\n${link}\n\nCódigo de invitación: ${invite.code}`;
+    return `https://wa.me/?text=${encodeURIComponent(text)}`;
   };
 
   const handleDeleteInvite = async (invite: StudioInvite) => {
@@ -348,7 +373,33 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       </div>
 
                       {!isUsed && (
-                        <div className="flex items-center gap-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleCopyLink(inv)}
+                            className="inline-flex items-center gap-1 rounded-xl bg-[#2C221E] px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#42342E]"
+                          >
+                            {copiedLinkId === inv.id ? (
+                              <>
+                                <Check className="h-3.5 w-3.5 text-[#A5D6A7]" />
+                                Link copiado
+                              </>
+                            ) : (
+                              <>
+                                <Link2 className="h-3.5 w-3.5" />
+                                Copiar link
+                              </>
+                            )}
+                          </button>
+                          <a
+                            href={getWhatsAppInviteUrl(inv)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 rounded-xl border border-[#CBE0C8] bg-[#EAF1E9] px-2.5 py-1.5 text-[11px] font-semibold text-[#4F6B4C] transition hover:bg-[#DCE9DA]"
+                          >
+                            <MessageCircle className="h-3.5 w-3.5" />
+                            WhatsApp
+                          </a>
                           <button
                             type="button"
                             onClick={() => handleCopyCode(inv)}
@@ -362,7 +413,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             ) : (
                               <>
                                 <Copy className="h-3.5 w-3.5 text-[#C88A8E]" />
-                                Copiar
+                                Código
                               </>
                             )}
                           </button>

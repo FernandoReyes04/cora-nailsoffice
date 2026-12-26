@@ -55,12 +55,26 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   onPasswordUpdated,
   onSignOut,
 }) => {
+  const initialInviteFromUrl = useMemo(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      return (params.get('invite') ?? '').trim().toUpperCase();
+    } catch {
+      return '';
+    }
+  }, []);
+
   const [screen, setScreen] = useState<AuthScreen>(
-    isPasswordRecovery ? 'reset_password' : 'login'
+    isPasswordRecovery
+      ? 'reset_password'
+      : initialInviteFromUrl
+        ? 'register'
+        : 'login'
   );
 
   // Form fields
-  const [inviteCode, setInviteCode] = useState('');
+  const [inviteCode, setInviteCode] = useState(initialInviteFromUrl);
+  const [fromInviteLink] = useState(Boolean(initialInviteFromUrl));
   const [fullName, setFullName] = useState(pendingProfile?.fullName ?? '');
   const [phone, setPhone] = useState(pendingProfile?.phone ?? '');
   const [email, setEmail] = useState(pendingOnboardingUser?.email ?? '');
@@ -81,6 +95,18 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   useEffect(() => {
     if (isPasswordRecovery) setScreen('reset_password');
   }, [isPasswordRecovery]);
+
+  // Clean ?invite= from the browser address bar after capturing it
+  useEffect(() => {
+    if (initialInviteFromUrl) {
+      try {
+        const cleanUrl = `${window.location.origin}${window.location.pathname}`;
+        window.history.replaceState({}, document.title, cleanUrl);
+      } catch {
+        // ignore
+      }
+    }
+  }, [initialInviteFromUrl]);
 
   useEffect(() => {
     if (pendingProfile) {
@@ -665,9 +691,17 @@ export const AuthGate: React.FC<AuthGateProps> = ({
           {isRegister && (
             <>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-[#7A6B65]">
-                  Código de invitación del local *
-                </label>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <label className="block text-xs font-semibold text-[#7A6B65]">
+                    Código de invitación del local *
+                  </label>
+                  {fromInviteLink && inviteCode === initialInviteFromUrl && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#EAF1E9] px-2 py-0.5 text-[10px] font-semibold text-[#4F6B4C]">
+                      <CheckCircle2 className="h-3 w-3" />
+                      Link aplicado
+                    </span>
+                  )}
+                </div>
                 <div className="relative">
                   <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C9A46B]" />
                   <input
