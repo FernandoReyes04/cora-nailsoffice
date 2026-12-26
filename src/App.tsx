@@ -52,7 +52,6 @@ export function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('agenda');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [isRealtimeLive, setIsRealtimeLive] = useState(false);
 
   const [nailTypes, setNailTypes] = useState<NailType[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
@@ -102,14 +101,9 @@ export function App() {
     initNativeIOS((title, body) => {
       showToast(`${title}: ${body}`);
     });
-    const unsubscribe = subscribeToStudioChanges(
-      () => {
-        refreshData(true);
-      },
-      (connected) => {
-        setIsRealtimeLive(connected);
-      }
-    );
+    const unsubscribe = subscribeToStudioChanges(() => {
+      refreshData(true);
+    });
     return () => {
       unsubscribe();
     };
@@ -352,17 +346,6 @@ export function App() {
             );
           })}
         </nav>
-
-        <div className="border-t border-[#EFE7DF] px-5 py-3.5">
-          <div className="flex items-center gap-2 text-[11px] font-semibold text-[#7A6B65]">
-            <span
-              className={`h-2 w-2 rounded-full ${
-                isRealtimeLive ? 'animate-pulse bg-[#6B9B65]' : 'bg-[#D6C7BC]'
-              }`}
-            />
-            {isRealtimeLive ? 'Sincronizado en tiempo real' : 'Conectando...'}
-          </div>
-        </div>
       </aside>
 
       {/* ==================== MAIN CONTENT AREA ==================== */}
@@ -386,17 +369,6 @@ export function App() {
           </div>
 
           <div className="flex items-center gap-2">
-            <span
-              title={isRealtimeLive ? 'Sincronizado en tiempo real' : 'Conectando...'}
-              className="inline-flex items-center gap-1.5 rounded-full bg-white/80 px-2.5 py-1 text-[10px] font-semibold text-[#6B5B55] border border-[#E8DDD3]"
-            >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  isRealtimeLive ? 'animate-pulse bg-[#6B9B65]' : 'bg-[#D6C7BC]'
-                }`}
-              />
-              {isRealtimeLive ? 'En vivo' : '...'}
-            </span>
             <button
               type="button"
               onClick={() =>
