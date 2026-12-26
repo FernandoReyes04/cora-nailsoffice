@@ -294,6 +294,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
   };
 
   return (
+    <>
     <div
       onClick={onClose}
       className="glass-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 pt-safe pb-safe sm:p-6"
@@ -887,20 +888,36 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
           </div>
         </div>
       </div>
-
-      {/* Photo Lightbox */}
-      {lightboxUrl && (
-        <div
-          onClick={() => setLightboxUrl(null)}
-          className="glass-backdrop fixed inset-0 z-[60] flex items-center justify-center p-4"
-        >
-          <img
-            src={lightboxUrl}
-            alt="Vista ampliada"
-            className="max-h-[88dvh] max-w-full rounded-3xl border border-white/60 object-contain shadow-2xl"
-          />
-        </div>
-      )}
     </div>
+
+    {/* Photo Lightbox (sibling so closing never closes the AppointmentModal) */}
+    {lightboxUrl && (
+      <div
+        onClick={(e) => {
+          e.stopPropagation();
+          setLightboxUrl(null);
+        }}
+        className="glass-backdrop fixed inset-0 z-[70] flex items-center justify-center p-5 pt-safe pb-safe"
+      >
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setLightboxUrl(null);
+          }}
+          className="glass-tahoe-pill fixed right-4 top-4 z-[75] flex h-10 w-10 items-center justify-center rounded-full text-[#2C221E] shadow-lg"
+          aria-label="Cerrar imagen"
+        >
+          <X className="h-5 w-5" />
+        </button>
+        <img
+          src={lightboxUrl}
+          alt="Vista ampliada"
+          onClick={(e) => e.stopPropagation()}
+          className="max-h-[84dvh] max-w-full rounded-3xl border border-white/60 object-contain shadow-2xl"
+        />
+      </div>
+    )}
+    </>
   );
 };
