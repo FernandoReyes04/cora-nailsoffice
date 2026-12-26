@@ -363,15 +363,15 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
                             {getStatusLabel(appt.status)}
                           </span>
                         </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-[#7A6B65]">
-                          <span className="inline-flex items-center gap-1">
-                            <Clock className="h-3.5 w-3.5 text-[#C88A8E]" />
+                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#7A6B65]">
+                          <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                            <Clock className="h-3.5 w-3.5 shrink-0 text-[#C88A8E]" />
                             {formatTime12h(appt.startTime)} –{' '}
-                            {formatTime12h(getEndTime(appt.startTime, appt.durationMin))} (
-                            {formatDuration(appt.durationMin)})
+                            {formatTime12h(getEndTime(appt.startTime, appt.durationMin))}{' '}
+                            ({formatDuration(appt.durationMin)})
                           </span>
-                          <span className="inline-flex items-center gap-1 font-semibold text-[#A6656A]">
-                            <Sparkles className="h-3 w-3" />
+                          <span className="inline-flex items-center gap-1 whitespace-nowrap font-semibold text-[#A6656A]">
+                            <Sparkles className="h-3 w-3 shrink-0" />
                             {appt.nailTypeName}
                           </span>
                         </div>

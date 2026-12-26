@@ -285,9 +285,12 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                     </div>
                     <div>
                       <p className="text-xs font-semibold text-[#5E4F49]">
-                        Espacio disponible · {formatDuration(item.durationMin)}
+                        Espacio disponible ·{' '}
+                        <span className="whitespace-nowrap">
+                          {formatDuration(item.durationMin)}
+                        </span>
                       </p>
-                      <p className="text-[11px] text-[#9E8F88]">
+                      <p className="whitespace-nowrap text-[11px] text-[#9E8F88]">
                         {formatMinutes12h(item.startMin)} – {formatMinutes12h(item.endMin)}
                       </p>
                     </div>
@@ -314,83 +317,84 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                   appt.status === 'cancelled' ? 'opacity-60' : ''
                 }`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (client) onOpenClientRecord(client.id);
-                        }}
-                        className="truncate text-sm font-bold text-[#2C221E] hover:text-[#A6656A] hover:underline"
-                      >
-                        {client?.name ?? 'Clienta'}
-                      </button>
-                      <span
-                        className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${getStatusBadgeStyle(
-                          appt.status
-                        )}`}
-                      >
-                        {getStatusLabel(appt.status)}
-                      </span>
-                    </div>
+                {/* Row 1: Client name + Price */}
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (client) onOpenClientRecord(client.id);
+                    }}
+                    className="truncate text-left text-sm font-bold text-[#2C221E] hover:text-[#A6656A] hover:underline"
+                  >
+                    {client?.name ?? 'Clienta'}
+                  </button>
+                  <p className="shrink-0 text-sm font-bold text-[#2C221E]">
+                    {formatCurrency(appt.price)}
+                  </p>
+                </div>
 
-                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#7A6B65]">
-                      <span className="inline-flex items-center gap-1 font-medium text-[#2C221E]">
-                        <Clock className="h-3.5 w-3.5 text-[#C88A8E]" />
-                        {formatTime12h(appt.startTime)} –{' '}
-                        {formatTime12h(getEndTime(appt.startTime, appt.durationMin))}
-                        <span className="text-[#9E8F88]">
-                          ({formatDuration(appt.durationMin)})
-                        </span>
-                      </span>
-                      <span
-                        className="inline-flex items-center gap-1 font-semibold"
-                        style={{ color }}
-                      >
-                        <Sparkles className="h-3 w-3" />
-                        {appt.nailTypeName}
-                      </span>
-                    </div>
-                  </div>
+                {/* Row 2: Status, Deposit & Photo Badges */}
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <span
+                    className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${getStatusBadgeStyle(
+                      appt.status
+                    )}`}
+                  >
+                    {getStatusLabel(appt.status)}
+                  </span>
 
-                  <div className="shrink-0 text-right">
-                    <p className="text-sm font-bold text-[#2C221E]">
-                      {formatCurrency(appt.price)}
-                    </p>
-                    {appt.status !== 'cancelled' && (
-                      <div className="mt-1 flex flex-col items-end gap-1">
-                        {appt.status === 'completed' ? (
-                          <span className="rounded-full bg-[#EAF1E9] px-2 py-0.5 text-[10px] font-semibold text-[#4F6B4C]">
-                            Liquidada
-                          </span>
-                        ) : appt.depositPaid && appt.depositAmount > 0 ? (
-                          <span className="rounded-full bg-[#EAF1E9] px-2 py-0.5 text-[10px] font-semibold text-[#4F6B4C]">
-                            ✓ Anticipo {formatCurrency(appt.depositAmount)} · Falta{' '}
-                            {formatCurrency(
-                              getRemainingBalance(
-                                appt.price,
-                                appt.depositPaid,
-                                appt.depositAmount,
-                                appt.status
-                              )
-                            )}
-                          </span>
-                        ) : (
-                          <span className="rounded-full bg-[#F5EFE6] px-2 py-0.5 text-[10px] font-semibold text-[#8C6D3F]">
-                            Sin anticipo · Falta {formatCurrency(appt.price)}
-                          </span>
+                  {appt.status !== 'cancelled' && (
+                    appt.status === 'completed' ? (
+                      <span className="rounded-full bg-[#EAF1E9] px-2 py-0.5 text-[10px] font-semibold text-[#4F6B4C]">
+                        Liquidada
+                      </span>
+                    ) : appt.depositPaid && appt.depositAmount > 0 ? (
+                      <span className="rounded-full bg-[#EAF1E9] px-2 py-0.5 text-[10px] font-semibold text-[#4F6B4C]">
+                        ✓ Anticipo {formatCurrency(appt.depositAmount)} · Falta{' '}
+                        {formatCurrency(
+                          getRemainingBalance(
+                            appt.price,
+                            appt.depositPaid,
+                            appt.depositAmount,
+                            appt.status
+                          )
                         )}
-                      </div>
-                    )}
-                    {photoCount > 0 && (
-                      <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#F7EAEB] px-2 py-0.5 text-[10px] font-semibold text-[#A6656A]">
-                        <Camera className="h-3 w-3" />
-                        {photoCount} {photoCount === 1 ? 'foto' : 'fotos'}
                       </span>
-                    )}
-                  </div>
+                    ) : (
+                      <span className="rounded-full bg-[#F5EFE6] px-2 py-0.5 text-[10px] font-semibold text-[#8C6D3F]">
+                        Sin anticipo · Falta {formatCurrency(appt.price)}
+                      </span>
+                    )
+                  )}
+
+                  {photoCount > 0 && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#F7EAEB] px-2 py-0.5 text-[10px] font-semibold text-[#A6656A]">
+                      <Camera className="h-3 w-3" />
+                      {photoCount} {photoCount === 1 ? 'foto' : 'fotos'}
+                    </span>
+                  )}
+                </div>
+
+                {/* Row 3: Single-line Time + Duration & Nail Type */}
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#7A6B65]">
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-medium text-[#2C221E]">
+                    <Clock className="h-3.5 w-3.5 shrink-0 text-[#C88A8E]" />
+                    <span>
+                      {formatTime12h(appt.startTime)} –{' '}
+                      {formatTime12h(getEndTime(appt.startTime, appt.durationMin))}
+                    </span>
+                    <span className="text-[#9E8F88]">
+                      ({formatDuration(appt.durationMin)})
+                    </span>
+                  </span>
+                  <span
+                    className="inline-flex items-center gap-1 whitespace-nowrap font-semibold"
+                    style={{ color }}
+                  >
+                    <Sparkles className="h-3 w-3 shrink-0" />
+                    {appt.nailTypeName}
+                  </span>
                 </div>
 
                 {appt.designNotes && (
