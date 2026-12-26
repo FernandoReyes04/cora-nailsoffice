@@ -27,6 +27,7 @@ interface AuthGateProps {
   /** If user is already authenticated & verified but hasn't confirmed onboarding data yet */
   pendingOnboardingUser?: User | null;
   pendingProfile?: UserProfile | null;
+  isRevoked?: boolean;
   isPasswordRecovery?: boolean;
   onOnboardingComplete?: (profile: UserProfile) => void;
   onPasswordUpdated?: () => void;
@@ -49,6 +50,7 @@ function getPasswordChecks(pwd: string) {
 export const AuthGate: React.FC<AuthGateProps> = ({
   pendingOnboardingUser,
   pendingProfile,
+  isRevoked = false,
   isPasswordRecovery = false,
   onOnboardingComplete,
   onPasswordUpdated,
@@ -59,6 +61,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   );
 
   // Form fields
+  const [inviteCode, setInviteCode] = useState('');
   const [fullName, setFullName] = useState(pendingProfile?.fullName ?? '');
   const [studioName, setStudioName] = useState(
     pendingProfile?.studioName || 'CORA — Nailsoffice'
@@ -177,6 +180,13 @@ export const AuthGate: React.FC<AuthGateProps> = ({
     e.preventDefault();
     resetMessages();
 
+    const cleanCode = inviteCode.trim().toUpperCase();
+    if (!cleanCode) {
+      setErrorMsg(
+        'Necesitas un código de invitación del local para crear una cuenta.'
+      );
+      return;
+    }
     if (!fullName.trim()) {
       setErrorMsg('Ingresa tu nombre completo.');
       return;
@@ -203,13 +213,23 @@ export const AuthGate: React.FC<AuthGateProps> = ({
           emailRedirectTo: getRedirectUrl(),
           data: {
             full_name: fullName.trim(),
+            invite_code: cleanCode,
           },
         },
       });
 
       if (error) {
-        if (error.message.toLowerCase().includes('already registered')) {
+        const lower = error.message.toLowerCase();
+        if (lower.includes('already registered')) {
           setErrorMsg('Este correo ya está registrado. Intenta iniciar sesión.');
+        } else if (
+          lower.includes('database error saving new user') ||
+          lower.includes('código de invitación') ||
+          lower.includes('check_violation')
+        ) {
+          setErrorMsg(
+            'Código de invitación inválido, expirado o ya utilizado. Solicita un código nuevo a la administradora de CORA — Nailsoffice.'
+          );
         } else {
           setErrorMsg(error.message);
         }
@@ -329,6 +349,39 @@ export const AuthGate: React.FC<AuthGateProps> = ({
       setLoading(false);
     }
   };
+
+  // ==================== PANEL 0: ACCESO REVOCADO ====================
+  if (isRevoked) {
+    return (
+      <AuthShell
+        subtitle="Acceso restringido"
+        title="Cuenta desactivada"
+        badgeText="Acceso revocado"
+      >
+        <div className="glass-tahoe-card space-y-3 rounded-3xl p-5 text-center">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#FDF1F1] text-[#A65359]">
+            <Lock className="h-6 w-6" />
+          </div>
+          <p className="text-xs leading-relaxed text-[#5E4F49]">
+            Tu acceso al estudio <strong>CORA — Nailsoffice</strong> fue desactivado por la administradora.
+          </p>
+          <p className="text-[11px] text-[#7A6B65]">
+            Si crees que es un error, comunícate con la dueña del estudio para reactivar tu cuenta.
+          </p>
+        </div>
+        {onSignOut && (
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="glass-tahoe-primary mt-4 flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-xs font-semibold text-white"
+          >
+            <LogOut className="h-4 w-4" />
+            Cerrar sesión
+          </button>
+        )}
+      </AuthShell>
+    );
+  }
 
   // ==================== PANEL 4: CONFIRMAR DATOS (POST-LOGIN) ====================
   if (pendingOnboardingUser && !isPasswordRecovery) {
@@ -630,23 +683,46 @@ export const AuthGate: React.FC<AuthGateProps> = ({
       >
         <div className="glass-tahoe-card space-y-3 rounded-3xl p-4">
           {isRegister && (
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-[#7A6B65]">
-                Nombre completo *
-              </label>
-              <div className="relative">
-                <UserIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C88A8E]" />
-                <input
-                  type="text"
-                  required
-                  autoComplete="name"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Tu nombre completo"
-                  className="w-full rounded-2xl border border-white/80 bg-white/80 py-2.5 pl-10 pr-3.5 text-sm text-[#2C221E] focus:border-[#C88A8E] focus:bg-white focus:outline-none"
-                />
+            <>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#7A6B65]">
+                  Código de invitación del local *
+                </label>
+                <div className="relative">
+                  <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C9A46B]" />
+                  <input
+                    type="text"
+                    required
+                    autoComplete="off"
+                    value={inviteCode}
+                    onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+                    placeholder="CORA-XXXX-XXXX"
+                    className="w-full rounded-2xl border border-white/80 bg-white/80 py-2.5 pl-10 pr-3.5 font-mono text-sm font-semibold tracking-wider text-[#2C221E] uppercase focus:border-[#C88A8E] focus:bg-white focus:outline-none"
+                  />
+                </div>
+                <p className="mt-1 text-[10px] text-[#8E7D76]">
+                  Solo personal autorizado del estudio puede registrarse con un código de 1 solo uso.
+                </p>
               </div>
-            </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#7A6B65]">
+                  Nombre completo *
+                </label>
+                <div className="relative">
+                  <UserIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C88A8E]" />
+                  <input
+                    type="text"
+                    required
+                    autoComplete="name"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="Tu nombre completo"
+                    className="w-full rounded-2xl border border-white/80 bg-white/80 py-2.5 pl-10 pr-3.5 text-sm text-[#2C221E] focus:border-[#C88A8E] focus:bg-white focus:outline-none"
+                  />
+                </div>
+              </div>
+            </>
           )}
 
           <div>

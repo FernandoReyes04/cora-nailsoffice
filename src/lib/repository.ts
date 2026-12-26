@@ -6,7 +6,9 @@ import type {
   AppointmentPhoto,
   Client,
   NailType,
+  StudioInvite,
   UserProfile,
+  UserRole,
 } from '../types';
 
 export interface AllStudioData {
@@ -21,6 +23,17 @@ function generateId(): string {
     return crypto.randomUUID();
   }
   return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function generateInviteCode(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  let raw = '';
+  for (let i = 0; i < bytes.length; i++) {
+    raw += chars[bytes[i] % chars.length];
+  }
+  return `CORA-${raw.slice(0, 4)}-${raw.slice(4, 8)}`;
 }
 
 async function requireUserId(): Promise<string> {
@@ -43,9 +56,25 @@ function mapProfileRow(row: Record<string, unknown>): UserProfile {
     fullName: String(row.full_name ?? ''),
     studioName: String(row.studio_name ?? 'CORA — Nailsoffice'),
     phone: String(row.phone ?? ''),
+    role: row.role === 'admin' ? 'admin' : 'staff',
+    isActive: Boolean(row.is_active ?? true),
     onboardingCompleted: Boolean(row.onboarding_completed ?? false),
     createdAt: String(row.created_at ?? new Date().toISOString()),
     updatedAt: String(row.updated_at ?? new Date().toISOString()),
+  };
+}
+
+function mapInviteRow(row: Record<string, unknown>): StudioInvite {
+  return {
+    id: String(row.id),
+    code: String(row.code),
+    role: row.role === 'admin' ? 'admin' : 'staff',
+    note: String(row.note ?? ''),
+    usedBy: row.used_by ? String(row.used_by) : null,
+    usedEmail: row.used_email ? String(row.used_email) : null,
+    usedAt: row.used_at ? String(row.used_at) : null,
+    expiresAt: row.expires_at ? String(row.expires_at) : null,
+    createdAt: String(row.created_at ?? new Date().toISOString()),
   };
 }
 
@@ -108,7 +137,7 @@ function mapPhotoRow(row: Record<string, unknown>): AppointmentPhoto {
 // Profile & Onboarding Confirmation
 // ============================================================
 
-export async function loadOrCreateProfile(user: User): Promise<UserProfile> {
+export async function loadProfile(user: User): Promise<UserProfile | null> {
   const sb = getSupabaseClient();
   const { data, error } = await sb
     .from('profiles')
@@ -117,28 +146,7 @@ export async function loadOrCreateProfile(user: User): Promise<UserProfile> {
     .maybeSingle();
 
   if (error) throw new Error(error.message);
-  if (data) return mapProfileRow(data);
-
-  const metaName =
-    typeof user.user_metadata?.full_name === 'string'
-      ? user.user_metadata.full_name.trim()
-      : '';
-
-  const { data: created, error: insertError } = await sb
-    .from('profiles')
-    .insert({
-      id: user.id,
-      email: user.email ?? '',
-      full_name: metaName,
-      studio_name: 'CORA — Nailsoffice',
-      phone: '',
-      onboarding_completed: false,
-    })
-    .select()
-    .single();
-
-  if (insertError) throw new Error(insertError.message);
-  return mapProfileRow(created);
+  return data ? mapProfileRow(data) : null;
 }
 
 export async function confirmProfileOnboarding(input: {
@@ -165,7 +173,7 @@ export async function confirmProfileOnboarding(input: {
 
   if (error) throw new Error(error.message);
 
-  // Ensure the newly verified user has the 4 default nail types
+  // Ensure the shared studio has the 4 default nail types if empty
   await ensureDefaultNailTypes(userId);
   return mapProfileRow(data);
 }
@@ -174,8 +182,7 @@ export async function ensureDefaultNailTypes(userId: string): Promise<void> {
   const sb = getSupabaseClient();
   const { count, error } = await sb
     .from('nail_types')
-    .select('id', { count: 'exact', head: true })
-    .eq('user_id', userId);
+    .select('id', { count: 'exact', head: true });
 
   if (error || (count ?? 0) > 0) return;
 
@@ -188,18 +195,88 @@ export async function ensureDefaultNailTypes(userId: string): Promise<void> {
 }
 
 // ============================================================
-// Studio Data API (100% Authenticated + RLS Protected)
+// Admin: Team Members & Single-Use Invitation Codes
+// ============================================================
+
+export async function listStudioInvites(): Promise<StudioInvite[]> {
+  await requireUserId();
+  const sb = getSupabaseClient();
+  const { data, error } = await sb
+    .from('studio_invites')
+    .select('*')
+    .order('created_at', { ascending: false });
+  if (error) throw new Error(error.message);
+  return (data ?? []).map(mapInviteRow);
+}
+
+export async function createStudioInvite(
+  role: UserRole,
+  note: string
+): Promise<StudioInvite> {
+  const userId = await requireUserId();
+  const sb = getSupabaseClient();
+  const code = generateInviteCode();
+  const { data, error } = await sb
+    .from('studio_invites')
+    .insert({
+      code,
+      role,
+      note: note.trim(),
+      created_by: userId,
+    })
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+  return mapInviteRow(data);
+}
+
+export async function deleteStudioInvite(id: string): Promise<void> {
+  await requireUserId();
+  const sb = getSupabaseClient();
+  const { error } = await sb.from('studio_invites').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+export async function listTeamMembers(): Promise<UserProfile[]> {
+  await requireUserId();
+  const sb = getSupabaseClient();
+  const { data, error } = await sb
+    .from('profiles')
+    .select('*')
+    .order('created_at', { ascending: true });
+  if (error) throw new Error(error.message);
+  return (data ?? []).map(mapProfileRow);
+}
+
+export async function setTeamMemberActive(
+  memberId: string,
+  isActive: boolean
+): Promise<UserProfile> {
+  await requireUserId();
+  const sb = getSupabaseClient();
+  const { data, error } = await sb
+    .from('profiles')
+    .update({ is_active: isActive, updated_at: new Date().toISOString() })
+    .eq('id', memberId)
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+  return mapProfileRow(data);
+}
+
+// ============================================================
+// Shared Studio Data API (Active Studio Members Only via RLS)
 // ============================================================
 
 export async function loadAllData(): Promise<AllStudioData> {
-  const userId = await requireUserId();
+  await requireUserId();
   const sb = getSupabaseClient();
 
   const [ntRes, clRes, apRes, phRes] = await Promise.all([
-    sb.from('nail_types').select('*').eq('user_id', userId).order('created_at', { ascending: true }),
-    sb.from('clients').select('*').eq('user_id', userId).order('name', { ascending: true }),
-    sb.from('appointments').select('*').eq('user_id', userId).order('date', { ascending: true }),
-    sb.from('appointment_photos').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
+    sb.from('nail_types').select('*').order('created_at', { ascending: true }),
+    sb.from('clients').select('*').order('name', { ascending: true }),
+    sb.from('appointments').select('*').order('date', { ascending: true }),
+    sb.from('appointment_photos').select('*').order('created_at', { ascending: false }),
   ]);
 
   if (ntRes.error) throw new Error(ntRes.error.message);
@@ -248,7 +325,6 @@ export async function saveNailType(
   const userId = await requireUserId();
   const sb = getSupabaseClient();
   const payload = {
-    user_id: userId,
     name: input.name.trim(),
     default_duration_min: input.defaultDurationMin,
     default_price: input.defaultPrice,
@@ -256,17 +332,17 @@ export async function saveNailType(
     is_active: input.isActive,
   };
   const query = input.id
-    ? sb.from('nail_types').update(payload).eq('id', input.id).eq('user_id', userId).select().single()
-    : sb.from('nail_types').insert(payload).select().single();
+    ? sb.from('nail_types').update(payload).eq('id', input.id).select().single()
+    : sb.from('nail_types').insert({ ...payload, user_id: userId }).select().single();
   const { data, error } = await query;
   if (error) throw new Error(error.message);
   return mapNailTypeRow(data);
 }
 
 export async function deleteNailType(id: string): Promise<void> {
-  const userId = await requireUserId();
+  await requireUserId();
   const sb = getSupabaseClient();
-  const { error } = await sb.from('nail_types').delete().eq('id', id).eq('user_id', userId);
+  const { error } = await sb.from('nail_types').delete().eq('id', id);
   if (error) throw new Error(error.message);
 }
 
@@ -279,7 +355,6 @@ export async function saveClient(
   const sb = getSupabaseClient();
   const now = new Date().toISOString();
   const payload = {
-    user_id: userId,
     name: input.name.trim(),
     phone: input.phone.trim(),
     instagram: input.instagram.trim(),
@@ -287,17 +362,17 @@ export async function saveClient(
     updated_at: now,
   };
   const query = input.id
-    ? sb.from('clients').update(payload).eq('id', input.id).eq('user_id', userId).select().single()
-    : sb.from('clients').insert(payload).select().single();
+    ? sb.from('clients').update(payload).eq('id', input.id).select().single()
+    : sb.from('clients').insert({ ...payload, user_id: userId }).select().single();
   const { data, error } = await query;
   if (error) throw new Error(error.message);
   return mapClientRow(data);
 }
 
 export async function deleteClient(id: string): Promise<void> {
-  const userId = await requireUserId();
+  await requireUserId();
   const sb = getSupabaseClient();
-  const { error } = await sb.from('clients').delete().eq('id', id).eq('user_id', userId);
+  const { error } = await sb.from('clients').delete().eq('id', id);
   if (error) throw new Error(error.message);
 }
 
@@ -310,7 +385,6 @@ export async function saveAppointment(
   const sb = getSupabaseClient();
   const now = new Date().toISOString();
   const payload = {
-    user_id: userId,
     client_id: input.clientId,
     nail_type_id: input.nailTypeId,
     nail_type_name: input.nailTypeName,
@@ -325,17 +399,17 @@ export async function saveAppointment(
     updated_at: now,
   };
   const query = input.id
-    ? sb.from('appointments').update(payload).eq('id', input.id).eq('user_id', userId).select().single()
-    : sb.from('appointments').insert(payload).select().single();
+    ? sb.from('appointments').update(payload).eq('id', input.id).select().single()
+    : sb.from('appointments').insert({ ...payload, user_id: userId }).select().single();
   const { data, error } = await query;
   if (error) throw new Error(error.message);
   return mapAppointmentRow(data);
 }
 
 export async function deleteAppointment(id: string): Promise<void> {
-  const userId = await requireUserId();
+  await requireUserId();
   const sb = getSupabaseClient();
-  const { error } = await sb.from('appointments').delete().eq('id', id).eq('user_id', userId);
+  const { error } = await sb.from('appointments').delete().eq('id', id);
   if (error) throw new Error(error.message);
 }
 
@@ -351,7 +425,6 @@ export async function uploadAppointmentPhoto(
   const { blob } = await compressReferenceImage(file);
   const sb = getSupabaseClient();
 
-  // First folder segment MUST match auth.uid() to pass private Storage RLS
   const filePath = `${userId}/${clientId}/${appointmentId}/${generateId()}.jpg`;
   const { error: uploadError } = await sb.storage
     .from('reference-photos')
@@ -384,7 +457,7 @@ export async function uploadAppointmentPhoto(
 }
 
 export async function deleteAppointmentPhoto(photo: AppointmentPhoto): Promise<void> {
-  const userId = await requireUserId();
+  await requireUserId();
   const sb = getSupabaseClient();
   if (photo.storagePath) {
     await sb.storage.from('reference-photos').remove([photo.storagePath]);
@@ -392,15 +465,17 @@ export async function deleteAppointmentPhoto(photo: AppointmentPhoto): Promise<v
   const { error } = await sb
     .from('appointment_photos')
     .delete()
-    .eq('id', photo.id)
-    .eq('user_id', userId);
+    .eq('id', photo.id);
   if (error) throw new Error(error.message);
 }
 
 export async function clearAllStudioData(): Promise<void> {
-  const userId = await requireUserId();
+  await requireUserId();
   const sb = getSupabaseClient();
-  const { error } = await sb.from('clients').delete().eq('user_id', userId);
+  const { error } = await sb
+    .from('clients')
+    .delete()
+    .neq('id', '00000000-0000-0000-0000-000000000000');
   if (error) throw new Error(error.message);
   notifyStudioSync('all');
 }
@@ -410,7 +485,7 @@ export async function exportStudioDataJson(): Promise<string> {
   return JSON.stringify(data, null, 2);
 }
 
-// ---- Authenticated Realtime Sync ----
+// ---- Shared Studio Realtime Sync ----
 
 let activeRealtimeChannel: ReturnType<ReturnType<typeof getSupabaseClient>['channel']> | null = null;
 
@@ -427,7 +502,7 @@ export function notifyStudioSync(entity: string): void {
   }
 }
 
-export function subscribeToStudioChanges(userId: string, onChange: () => void): () => void {
+export function subscribeToStudioChanges(onChange: () => void): () => void {
   const sb = getSupabaseClient();
   let debounceTimer: number | null = null;
   let disposed = false;
@@ -442,7 +517,7 @@ export function subscribeToStudioChanges(userId: string, onChange: () => void): 
 
   const buildChannel = () => {
     const channel = sb
-      .channel(`cora-studio-${userId}`, {
+      .channel('cora-studio-shared-live', {
         config: {
           broadcast: { self: false },
         },
@@ -450,22 +525,22 @@ export function subscribeToStudioChanges(userId: string, onChange: () => void): 
       .on('broadcast', { event: 'studio-sync' }, scheduleRefresh)
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'appointments', filter: `user_id=eq.${userId}` },
+        { event: '*', schema: 'public', table: 'appointments' },
         scheduleRefresh
       )
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'clients', filter: `user_id=eq.${userId}` },
+        { event: '*', schema: 'public', table: 'clients' },
         scheduleRefresh
       )
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'nail_types', filter: `user_id=eq.${userId}` },
+        { event: '*', schema: 'public', table: 'nail_types' },
         scheduleRefresh
       )
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'appointment_photos', filter: `user_id=eq.${userId}` },
+        { event: '*', schema: 'public', table: 'appointment_photos' },
         scheduleRefresh
       )
       .subscribe((status) => {

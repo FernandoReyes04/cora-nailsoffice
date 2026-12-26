@@ -17,7 +17,7 @@ import {
   deleteClient,
   deleteNailType,
   loadAllData,
-  loadOrCreateProfile,
+  loadProfile,
   notifyStudioSync,
   saveAppointment,
   saveClient,
@@ -131,7 +131,7 @@ export function App() {
       }
       setAuthUser(user);
       try {
-        const loadedProfile = await loadOrCreateProfile(user);
+        const loadedProfile = await loadProfile(user);
         if (mounted) setProfile(loadedProfile);
       } catch {
         if (mounted) setProfile(null);
@@ -181,19 +181,23 @@ export function App() {
   }, []);
 
   const isFullyAuthorized = Boolean(
-    authUser && authUser.email_confirmed_at && profile?.onboardingCompleted && !isPasswordRecovery
+    authUser &&
+      authUser.email_confirmed_at &&
+      profile?.isActive &&
+      profile?.onboardingCompleted &&
+      !isPasswordRecovery
   );
 
   useEffect(() => {
-    if (!isFullyAuthorized || !authUser) return;
+    if (!isFullyAuthorized) return;
     refreshData(false);
-    const unsubscribe = subscribeToStudioChanges(authUser.id, () => {
+    const unsubscribe = subscribeToStudioChanges(() => {
       refreshData(true);
     });
     return () => {
       unsubscribe();
     };
-  }, [isFullyAuthorized, authUser, refreshData]);
+  }, [isFullyAuthorized, refreshData]);
 
   // ---- Modal Openers ----
 
@@ -387,6 +391,10 @@ export function App() {
 
   if (!authUser || !authUser.email_confirmed_at) {
     return <AuthGate />;
+  }
+
+  if (profile && !profile.isActive) {
+    return <AuthGate isRevoked onSignOut={handleSignOut} />;
   }
 
   if (!profile || !profile.onboardingCompleted) {

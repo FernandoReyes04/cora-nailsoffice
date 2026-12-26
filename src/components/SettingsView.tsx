@@ -1,18 +1,33 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Check,
+  Copy,
   Download,
   Edit3,
   HardDrive,
+  KeyRound,
   LogOut,
   Plus,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
   Trash2,
+  UserCheck,
+  UserX,
+  Users,
 } from 'lucide-react';
-import { clearAllStudioData, exportStudioDataJson } from '../lib/repository';
+import {
+  clearAllStudioData,
+  createStudioInvite,
+  deleteStudioInvite,
+  exportStudioDataJson,
+  listStudioInvites,
+  listTeamMembers,
+  setTeamMemberActive,
+} from '../lib/repository';
 import { formatCurrency, formatDuration } from '../lib/scheduleUtils';
 import { useGlassDialog } from './GlassDialogContext';
-import type { NailType, UserProfile } from '../types';
+import type { NailType, StudioInvite, UserProfile, UserRole } from '../types';
 
 interface SettingsViewProps {
   nailTypes: NailType[];
@@ -51,6 +66,84 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [price, setPrice] = useState('500');
   const [color, setColor] = useState(EDITORIAL_SWATCHES[0]);
   const [savingService, setSavingService] = useState(false);
+
+  // Admin Team & Invite Codes state
+  const isAdmin = profile.role === 'admin';
+  const [invites, setInvites] = useState<StudioInvite[]>([]);
+  const [team, setTeam] = useState<UserProfile[]>([]);
+  const [inviteNote, setInviteNote] = useState('');
+  const [inviteRole, setInviteRole] = useState<UserRole>('staff');
+  const [creatingInvite, setCreatingInvite] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const loadAdminData = useCallback(async () => {
+    if (!isAdmin) return;
+    try {
+      const [invList, teamList] = await Promise.all([
+        listStudioInvites(),
+        listTeamMembers(),
+      ]);
+      setInvites(invList);
+      setTeam(teamList);
+    } catch {
+      // non-blocking
+    }
+  }, [isAdmin]);
+
+  useEffect(() => {
+    loadAdminData();
+  }, [loadAdminData]);
+
+  const handleGenerateInvite = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreatingInvite(true);
+    try {
+      const created = await createStudioInvite(inviteRole, inviteNote);
+      setInvites((prev) => [created, ...prev]);
+      setInviteNote('');
+    } finally {
+      setCreatingInvite(false);
+    }
+  };
+
+  const handleCopyCode = async (invite: StudioInvite) => {
+    try {
+      await navigator.clipboard.writeText(invite.code);
+      setCopiedId(invite.id);
+      window.setTimeout(() => setCopiedId((c) => (c === invite.id ? null : c)), 2000);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleDeleteInvite = async (invite: StudioInvite) => {
+    const ok = await confirm({
+      title: 'Eliminar código',
+      message: `¿Revocar el código ${invite.code}? Ya no podrá usarse para crear una cuenta.`,
+      confirmLabel: 'Revocar',
+      cancelLabel: 'Cancelar',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    await deleteStudioInvite(invite.id);
+    setInvites((prev) => prev.filter((i) => i.id !== invite.id));
+  };
+
+  const handleToggleMember = async (member: UserProfile) => {
+    const nextActive = !member.isActive;
+    const ok = await confirm({
+      title: nextActive ? 'Reactivar acceso' : 'Revocar acceso',
+      message: nextActive
+        ? `¿Volver a permitir el acceso de ${member.fullName || member.email} al estudio?`
+        : `¿Bloquear inmediatamente el acceso de ${member.fullName || member.email} a CORA — Nailsoffice?`,
+      confirmLabel: nextActive ? 'Reactivar' : 'Sí, revocar',
+      cancelLabel: 'Cancelar',
+      tone: nextActive ? 'primary' : 'danger',
+    });
+    if (!ok) return;
+    const updated = await setTeamMemberActive(member.id, nextActive);
+    setTeam((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
+  };
 
   const startEdit = (nt: NailType) => {
     setEditingId(nt.id);
@@ -91,7 +184,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     const ok = await confirm({
       title: 'Empezar en blanco',
       message:
-        'Se vaciarán todas las clientas, citas y fotos de tu cuenta para iniciar desde cero. Tu catálogo de tipos de uñas se conservará.',
+        'Se vaciarán todas las clientas, citas y fotos del estudio para iniciar desde cero. Tu catálogo de tipos de uñas se conservará.',
       confirmLabel: 'Sí, vaciar todo',
       cancelLabel: 'Cancelar',
       tone: 'danger',
@@ -119,7 +212,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           Configuración del Estudio
         </p>
         <h2 className="font-editorial text-2xl font-semibold text-[#2C221E]">
-          Servicios, Cuenta y Seguridad
+          Servicios, Equipo y Seguridad
         </h2>
       </div>
 
@@ -136,7 +229,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   {profile.fullName || 'Cuenta verificada'}
                 </p>
                 <span className="rounded-full bg-[#EAF1E9] px-2 py-0.5 text-[10px] font-semibold text-[#4F6B4C]">
-                  Verificada
+                  {isAdmin ? 'Administradora' : 'Personal'}
                 </span>
               </div>
               <p className="truncate text-xs text-[#7A6B65]">{profile.email}</p>
@@ -156,6 +249,205 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </button>
         </div>
       </div>
+
+      {/* ==================== ADMIN ONLY: INVITE CODES & TEAM ACCESS ==================== */}
+      {isAdmin && (
+        <div className="rounded-3xl border border-[#E8DDD3] bg-white p-5 shadow-2xs space-y-5">
+          <div className="flex items-center gap-2.5">
+            <KeyRound className="h-5 w-5 text-[#C9A46B]" />
+            <div>
+              <h3 className="font-editorial text-xl font-semibold text-[#2C221E]">
+                Equipo y Códigos de Invitación
+              </h3>
+              <p className="text-xs text-[#9E8F88]">
+                Nadie puede registrarse en el link sin un código de 1 solo uso generado aquí.
+              </p>
+            </div>
+          </div>
+
+          {/* Generate Single-Use Code Form */}
+          <form
+            onSubmit={handleGenerateInvite}
+            className="rounded-2xl border border-[#E8DDD3] bg-[#FAF6F2] p-4 space-y-3"
+          >
+            <p className="text-xs font-bold text-[#2C221E]">
+              Generar código de invitación (1 solo uso)
+            </p>
+            <div className="grid gap-2.5 sm:grid-cols-[1fr_auto_auto]">
+              <input
+                type="text"
+                placeholder="Nota opcional (ej. Para Ana - Manicurista)"
+                value={inviteNote}
+                onChange={(e) => setInviteNote(e.target.value)}
+                className="rounded-xl border border-[#E8DDD3] bg-white px-3.5 py-2.5 text-sm focus:border-[#C88A8E] focus:outline-none"
+              />
+              <select
+                value={inviteRole}
+                onChange={(e) => setInviteRole(e.target.value as UserRole)}
+                className="rounded-xl border border-[#E8DDD3] bg-white px-3 py-2.5 text-xs font-semibold text-[#2C221E] focus:border-[#C88A8E] focus:outline-none"
+              >
+                <option value="staff">Rol: Personal</option>
+                <option value="admin">Rol: Administradora</option>
+              </select>
+              <button
+                type="submit"
+                disabled={creatingInvite}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#2C221E] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#42342E] disabled:opacity-50"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                {creatingInvite ? 'Generando...' : 'Generar código'}
+              </button>
+            </div>
+          </form>
+
+          {/* Invite Codes List */}
+          <div className="space-y-2">
+            <p className="text-xs font-semibold tracking-wider text-[#7A6B65] uppercase">
+              Códigos generados ({invites.length})
+            </p>
+            {invites.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-[#DFD2C6] bg-[#FAF6F2] py-4 text-center text-xs text-[#9E8F88]">
+                No hay códigos activos. El registro público está 100% cerrado.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {invites.map((inv) => {
+                  const isUsed = Boolean(inv.usedAt);
+                  return (
+                    <div
+                      key={inv.id}
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 ${
+                        isUsed
+                          ? 'border-[#EFE7DF] bg-[#FAF6F2]/60 opacity-70'
+                          : 'border-[#E8DDD3] bg-white'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <code className="font-mono text-xs font-bold tracking-wider text-[#2C221E]">
+                            {inv.code}
+                          </code>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                              isUsed
+                                ? 'bg-[#F3ECE4] text-[#7A6B65]'
+                                : 'bg-[#EAF1E9] text-[#4F6B4C]'
+                            }`}
+                          >
+                            {isUsed ? 'Usado' : 'Disponible'}
+                          </span>
+                          <span className="rounded-full bg-[#F7EAEB] px-2 py-0.5 text-[10px] font-semibold text-[#A6656A]">
+                            {inv.role === 'admin' ? 'Admin' : 'Personal'}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 truncate text-[11px] text-[#9E8F88]">
+                          {isUsed
+                            ? `Usado por ${inv.usedEmail || 'miembro'}`
+                            : inv.note || 'Listo para entregar al personal'}
+                        </p>
+                      </div>
+
+                      {!isUsed && (
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleCopyCode(inv)}
+                            className="inline-flex items-center gap-1 rounded-xl bg-[#FAF6F2] px-2.5 py-1.5 text-[11px] font-semibold text-[#2C221E] transition hover:bg-[#F3ECE4]"
+                          >
+                            {copiedId === inv.id ? (
+                              <>
+                                <Check className="h-3.5 w-3.5 text-[#4F6B4C]" />
+                                Copiado
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3.5 w-3.5 text-[#C88A8E]" />
+                                Copiar
+                              </>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteInvite(inv)}
+                            className="rounded-xl p-1.5 text-[#A65353] transition hover:bg-[#FDF1F1]"
+                            aria-label="Revocar código"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Active Team Members */}
+          <div className="space-y-2 border-t border-[#EFE7DF] pt-4">
+            <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-[#7A6B65] uppercase">
+              <Users className="h-3.5 w-3.5 text-[#C88A8E]" />
+              Personal registrado ({team.length})
+            </div>
+            <div className="space-y-2">
+              {team.map((member) => {
+                const isSelf = member.id === profile.id;
+                return (
+                  <div
+                    key={member.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E8DDD3] bg-[#FAF6F2]/70 px-3.5 py-2.5"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="truncate text-xs font-bold text-[#2C221E]">
+                          {member.fullName || member.email}
+                          {isSelf ? ' (Tú)' : ''}
+                        </p>
+                        <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-[#7A6B65]">
+                          {member.role === 'admin' ? 'Admin' : 'Personal'}
+                        </span>
+                        {!member.isActive && (
+                          <span className="inline-flex items-center gap-0.5 rounded-full bg-[#FDF1F1] px-2 py-0.5 text-[10px] font-semibold text-[#8F3A3A]">
+                            <ShieldAlert className="h-3 w-3" />
+                            Bloqueado
+                          </span>
+                        )}
+                      </div>
+                      <p className="truncate text-[11px] text-[#9E8F88]">
+                        {member.email}
+                      </p>
+                    </div>
+
+                    {!isSelf && (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleMember(member)}
+                        className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-semibold transition ${
+                          member.isActive
+                            ? 'bg-[#FDF1F1] text-[#8F3A3A] hover:bg-[#F9E3E3]'
+                            : 'bg-[#EAF1E9] text-[#4F6B4C] hover:bg-[#DCE9DA]'
+                        }`}
+                      >
+                        {member.isActive ? (
+                          <>
+                            <UserX className="h-3.5 w-3.5" />
+                            Revocar acceso
+                          </>
+                        ) : (
+                          <>
+                            <UserCheck className="h-3.5 w-3.5" />
+                            Reactivar
+                          </>
+                        )}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Customizable Nail Types Catalog */}
       <div className="rounded-3xl border border-[#E8DDD3] bg-white p-5 shadow-2xs space-y-4">
@@ -316,7 +608,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               Respaldo de Datos
             </h3>
             <p className="text-xs text-[#9E8F88]">
-              Tu información está protegida con acceso privado por cuenta y sincronizada en tiempo real.
+              Tu información está protegida con acceso exclusivo para personal autorizado y sincronizada en tiempo real.
             </p>
           </div>
         </div>
@@ -331,14 +623,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             Exportar respaldo (.json)
           </button>
 
-          <button
-            type="button"
-            onClick={handleClearAll}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E8C8CB] bg-[#FDF1F1] px-4 py-2.5 text-xs font-semibold text-[#8F3A3A] transition hover:bg-[#F9E3E3]"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            Empezar en blanco
-          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={handleClearAll}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E8C8CB] bg-[#FDF1F1] px-4 py-2.5 text-xs font-semibold text-[#8F3A3A] transition hover:bg-[#F9E3E3]"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Empezar en blanco
+            </button>
+          )}
         </div>
       </div>
     </div>

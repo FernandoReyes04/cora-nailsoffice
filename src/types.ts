@@ -79,13 +79,29 @@ export interface ConflictResult {
 
 export type AppTab = 'agenda' | 'clients' | 'metrics' | 'settings';
 
+export type UserRole = 'admin' | 'staff';
+
 export interface UserProfile {
   id: string;
   email: string;
   fullName: string;
   studioName: string;
   phone: string;
+  role: UserRole;
+  isActive: boolean;
   onboardingCompleted: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface StudioInvite {
+  id: string;
+  code: string;
+  role: UserRole;
+  note: string;
+  usedBy: string | null;
+  usedEmail: string | null;
+  usedAt: string | null;
+  expiresAt: string | null;
+  createdAt: string;
 }
