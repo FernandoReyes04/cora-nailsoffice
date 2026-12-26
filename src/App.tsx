@@ -14,6 +14,7 @@ import {
   deleteClient,
   deleteNailType,
   loadAllData,
+  notifyStudioSync,
   saveAppointment,
   saveClient,
   saveNailType,
@@ -51,6 +52,7 @@ export function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('agenda');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [isRealtimeLive, setIsRealtimeLive] = useState(false);
 
   const [nailTypes, setNailTypes] = useState<NailType[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
@@ -100,9 +102,14 @@ export function App() {
     initNativeIOS((title, body) => {
       showToast(`${title}: ${body}`);
     });
-    const unsubscribe = subscribeToStudioChanges(() => {
-      refreshData(true);
-    });
+    const unsubscribe = subscribeToStudioChanges(
+      () => {
+        refreshData(true);
+      },
+      (connected) => {
+        setIsRealtimeLive(connected);
+      }
+    );
     return () => {
       unsubscribe();
     };
@@ -177,6 +184,7 @@ export function App() {
       setPhotos((prev) => [...uploaded, ...prev]);
     }
 
+    notifyStudioSync('appointments');
     showToast(payload.id ? 'Cita actualizada' : 'Cita agendada correctamente');
 
     // If created/updated from Web, notify registered iPhone via APNs Edge Function
@@ -197,12 +205,14 @@ export function App() {
     await deleteAppointment(id);
     setAppointments((prev) => prev.filter((a) => a.id !== id));
     setPhotos((prev) => prev.filter((p) => p.appointmentId !== id));
+    notifyStudioSync('appointments');
     showToast('Cita eliminada');
   };
 
   const handleDeletePhoto = async (photo: AppointmentPhoto) => {
     await deleteAppointmentPhoto(photo);
     setPhotos((prev) => prev.filter((p) => p.id !== photo.id));
+    notifyStudioSync('photos');
     showToast('Foto eliminada');
   };
 
@@ -214,6 +224,7 @@ export function App() {
       const exists = prev.some((c) => c.id === saved.id);
       return exists ? prev.map((c) => (c.id === saved.id ? saved : c)) : [...prev, saved];
     });
+    notifyStudioSync('clients');
     showToast(payload.id ? 'Expediente actualizado' : 'Clienta registrada');
     return saved;
   };
@@ -223,6 +234,7 @@ export function App() {
     setClients((prev) => prev.filter((c) => c.id !== id));
     setAppointments((prev) => prev.filter((a) => a.clientId !== id));
     setPhotos((prev) => prev.filter((p) => p.clientId !== id));
+    notifyStudioSync('clients');
     showToast('Expediente eliminado');
   };
 
@@ -242,6 +254,7 @@ export function App() {
       designNotes: appt.designNotes,
     });
     setAppointments((prev) => prev.map((a) => (a.id === saved.id ? saved : a)));
+    notifyStudioSync('appointments');
     showToast('Cita marcada como liquidada');
   };
 
@@ -253,6 +266,7 @@ export function App() {
       const exists = prev.some((n) => n.id === saved.id);
       return exists ? prev.map((n) => (n.id === saved.id ? saved : n)) : [...prev, saved];
     });
+    notifyStudioSync('nail_types');
     showToast(payload.id ? 'Servicio actualizado' : 'Nuevo tipo de uñas agregado');
   };
 
@@ -271,6 +285,7 @@ export function App() {
       isActive: true,
     });
     setNailTypes((prev) => [...prev, saved]);
+    notifyStudioSync('nail_types');
     showToast(`"${saved.name}" agregado al catálogo`);
     return saved;
   };
@@ -278,6 +293,7 @@ export function App() {
   const handleDeleteNailType = async (id: string) => {
     await deleteNailType(id);
     setNailTypes((prev) => prev.filter((n) => n.id !== id));
+    notifyStudioSync('nail_types');
     showToast('Servicio eliminado');
   };
 
@@ -336,6 +352,17 @@ export function App() {
             );
           })}
         </nav>
+
+        <div className="border-t border-[#EFE7DF] px-5 py-3.5">
+          <div className="flex items-center gap-2 text-[11px] font-semibold text-[#7A6B65]">
+            <span
+              className={`h-2 w-2 rounded-full ${
+                isRealtimeLive ? 'animate-pulse bg-[#6B9B65]' : 'bg-[#D6C7BC]'
+              }`}
+            />
+            {isRealtimeLive ? 'Sincronizado en tiempo real' : 'Conectando...'}
+          </div>
+        </div>
       </aside>
 
       {/* ==================== MAIN CONTENT AREA ==================== */}
@@ -359,6 +386,17 @@ export function App() {
           </div>
 
           <div className="flex items-center gap-2">
+            <span
+              title={isRealtimeLive ? 'Sincronizado en tiempo real' : 'Conectando...'}
+              className="inline-flex items-center gap-1.5 rounded-full bg-white/80 px-2.5 py-1 text-[10px] font-semibold text-[#6B5B55] border border-[#E8DDD3]"
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  isRealtimeLive ? 'animate-pulse bg-[#6B9B65]' : 'bg-[#D6C7BC]'
+                }`}
+              />
+              {isRealtimeLive ? 'En vivo' : '...'}
+            </span>
             <button
               type="button"
               onClick={() =>

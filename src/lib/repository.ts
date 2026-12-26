@@ -545,6 +545,7 @@ export async function clearAllLocalData(): Promise<void> {
       .delete()
       .neq('id', '00000000-0000-0000-0000-000000000000');
     if (error) throw new Error(error.message);
+    notifyStudioSync('all');
   }
   const store = readLocalStore();
   writeLocalStore({
@@ -587,44 +588,107 @@ export function importLocalDataJson(jsonString: string): void {
 
 // ---- Realtime Sync (Web <-> iOS) ----
 
-export function subscribeToStudioChanges(onChange: () => void): () => void {
+let activeRealtimeChannel: ReturnType<ReturnType<typeof getSupabaseClient>['channel']> | null = null;
+
+export function notifyStudioSync(entity: string): void {
+  if (!activeRealtimeChannel) return;
+  try {
+    activeRealtimeChannel.send({
+      type: 'broadcast',
+      event: 'studio-sync',
+      payload: { entity, ts: Date.now() },
+    });
+  } catch {
+    // non-blocking
+  }
+}
+
+export function subscribeToStudioChanges(
+  onChange: () => void,
+  onStatusChange?: (connected: boolean) => void
+): () => void {
   const sb = getSupabaseClient();
   let debounceTimer: number | null = null;
+  let disposed = false;
 
   const scheduleRefresh = () => {
+    if (disposed) return;
     if (debounceTimer) window.clearTimeout(debounceTimer);
     debounceTimer = window.setTimeout(() => {
-      onChange();
-    }, 300);
+      if (!disposed) onChange();
+    }, 80);
   };
 
-  const channel = sb
-    .channel('cora-studio-realtime')
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'appointments' },
-      scheduleRefresh
-    )
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'clients' },
-      scheduleRefresh
-    )
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'nail_types' },
-      scheduleRefresh
-    )
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'appointment_photos' },
-      scheduleRefresh
-    )
-    .subscribe();
+  const buildChannel = () => {
+    const channel = sb
+      .channel('cora-studio-realtime', {
+        config: {
+          broadcast: { self: false },
+        },
+      })
+      .on('broadcast', { event: 'studio-sync' }, scheduleRefresh)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'appointments' },
+        scheduleRefresh
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'clients' },
+        scheduleRefresh
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'nail_types' },
+        scheduleRefresh
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'appointment_photos' },
+        scheduleRefresh
+      )
+      .subscribe((status) => {
+        if (disposed) return;
+        const isLive = status === 'SUBSCRIBED';
+        onStatusChange?.(isLive);
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          window.setTimeout(() => {
+            if (!disposed) {
+              sb.removeChannel(channel);
+              activeRealtimeChannel = buildChannel();
+              scheduleRefresh();
+            }
+          }, 2000);
+        }
+      });
+
+    return channel;
+  };
+
+  activeRealtimeChannel = buildChannel();
+
+  // Re-sync immediately when iPhone app resumes from background or network reconnects
+  const handleResume = () => {
+    if (document.visibilityState === 'visible') {
+      scheduleRefresh();
+    }
+  };
+  const handleOnline = () => scheduleRefresh();
+
+  document.addEventListener('visibilitychange', handleResume);
+  window.addEventListener('focus', handleOnline);
+  window.addEventListener('online', handleOnline);
 
   return () => {
+    disposed = true;
     if (debounceTimer) window.clearTimeout(debounceTimer);
-    sb.removeChannel(channel);
+    document.removeEventListener('visibilitychange', handleResume);
+    window.removeEventListener('focus', handleOnline);
+    window.removeEventListener('online', handleOnline);
+    if (activeRealtimeChannel) {
+      sb.removeChannel(activeRealtimeChannel);
+      activeRealtimeChannel = null;
+    }
   };
 }
 
