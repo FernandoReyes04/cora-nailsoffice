@@ -2,9 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   Check,
   Copy,
-  Download,
   Edit3,
-  HardDrive,
   KeyRound,
   Link2,
   LogOut,
@@ -19,10 +17,8 @@ import {
   Users,
 } from 'lucide-react';
 import {
-  clearAllStudioData,
   createStudioInvite,
   deleteStudioInvite,
-  exportStudioDataJson,
   listStudioInvites,
   listTeamMembers,
   setTeamMemberActive,
@@ -38,7 +34,6 @@ interface SettingsViewProps {
     payload: Omit<NailType, 'id' | 'createdAt'> & { id?: string }
   ) => Promise<void>;
   onDeleteNailType: (id: string) => Promise<void>;
-  onReloadAll: () => Promise<void>;
   onSignOut: () => Promise<void>;
 }
 
@@ -58,7 +53,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   profile,
   onSaveNailType,
   onDeleteNailType,
-  onReloadAll,
   onSignOut,
 }) => {
   const { confirm } = useGlassDialog();
@@ -203,31 +197,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     } finally {
       setSavingService(false);
     }
-  };
-
-  const handleClearAll = async () => {
-    const ok = await confirm({
-      title: 'Empezar en blanco',
-      message:
-        'Se vaciarán todas las clientas, citas y fotos del estudio para iniciar desde cero. Tu catálogo de tipos de uñas se conservará.',
-      confirmLabel: 'Sí, vaciar todo',
-      cancelLabel: 'Cancelar',
-      tone: 'danger',
-    });
-    if (!ok) return;
-    await clearAllStudioData();
-    await onReloadAll();
-  };
-
-  const handleExport = async () => {
-    const json = await exportStudioDataJson();
-    const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `cora-nailsoffice-respaldo-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
   };
 
   return (
@@ -647,43 +616,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
           ))}
-        </div>
-      </div>
-
-      {/* Data Backup & Reset */}
-      <div className="rounded-3xl border border-[#E8DDD3] bg-white p-5 shadow-2xs space-y-4">
-        <div className="flex items-center gap-2.5">
-          <HardDrive className="h-5 w-5 text-[#C88A8E]" />
-          <div>
-            <h3 className="font-editorial text-xl font-semibold text-[#2C221E]">
-              Respaldo de Datos
-            </h3>
-            <p className="text-xs text-[#9E8F88]">
-              Tu información está protegida con acceso exclusivo para personal autorizado y sincronizada en tiempo real.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap gap-2.5">
-          <button
-            type="button"
-            onClick={handleExport}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#2C221E] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#42342E]"
-          >
-            <Download className="h-3.5 w-3.5" />
-            Exportar respaldo (.json)
-          </button>
-
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={handleClearAll}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E8C8CB] bg-[#FDF1F1] px-4 py-2.5 text-xs font-semibold text-[#8F3A3A] transition hover:bg-[#F9E3E3]"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              Empezar en blanco
-            </button>
-          )}
         </div>
       </div>
     </div>

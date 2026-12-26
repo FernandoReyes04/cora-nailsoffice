@@ -585,7 +585,6 @@ export function App() {
                   profile={profile}
                   onSaveNailType={handleSaveNailType}
                   onDeleteNailType={handleDeleteNailType}
-                  onReloadAll={refreshData}
                   onSignOut={handleSignOutWithConfirm}
                 />
               )}
