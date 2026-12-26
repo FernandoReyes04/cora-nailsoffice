@@ -1,6 +1,5 @@
 import React, { useRef, useState } from 'react';
 import {
-  BellRing,
   Download,
   Edit3,
   HardDrive,
@@ -14,7 +13,6 @@ import {
   exportLocalDataJson,
   importLocalDataJson,
 } from '../lib/repository';
-import { isNativeIOS, sendTestLocalNotification } from '../lib/iosNotifications';
 import { formatCurrency, formatDuration } from '../lib/scheduleUtils';
 import { useGlassDialog } from './GlassDialogContext';
 import type { NailType } from '../types';
@@ -112,16 +110,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     a.download = `cora-nailsoffice-respaldo-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-  };
-
-  const handleTestNotification = async () => {
-    const ok = await sendTestLocalNotification();
-    await alert({
-      title: ok ? 'Notificación programada' : 'Permiso requerido',
-      message: ok
-        ? 'En 3 segundos recibirás una notificación de prueba en tu iPhone.'
-        : 'Activa las notificaciones para CORA Nailsoffice en Configuración de tu iPhone.',
-    });
   };
 
   const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -303,31 +291,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </div>
 
-      {/* iOS Native Notifications Section (shown on iPhone app) */}
-      {isNativeIOS() && (
-        <div className="rounded-3xl border border-[#E8DDD3] bg-white p-5 shadow-2xs space-y-3">
-          <div className="flex items-center gap-2.5">
-            <BellRing className="h-5 w-5 text-[#C88A8E]" />
-            <div>
-              <h3 className="font-editorial text-xl font-semibold text-[#2C221E]">
-                Notificaciones en iPhone
-              </h3>
-              <p className="text-xs text-[#9E8F88]">
-                Recibes recordatorios automáticos 1 hora y 30 min antes de cada cita.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={handleTestNotification}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#2C221E] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#42342E]"
-          >
-            <BellRing className="h-3.5 w-3.5" />
-            Probar notificación (3s)
-          </button>
-        </div>
-      )}
-
       {/* Data Backup & Reset */}
       <div className="rounded-3xl border border-[#E8DDD3] bg-white p-5 shadow-2xs space-y-4">
         <div className="flex items-center gap-2.5">
@@ -337,7 +300,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               Respaldo de Datos
             </h3>
             <p className="text-xs text-[#9E8F88]">
-              Tus datos están sincronizados en tiempo real entre Web y iPhone. Aquí puedes exportar un respaldo o vaciar los registros.
+              Tus datos están sincronizados en tiempo real en todos tus dispositivos. Aquí puedes exportar un respaldo o vaciar los registros.
             </p>
           </div>
         </div>

@@ -19,15 +19,8 @@ import {
   saveClient,
   saveNailType,
   subscribeToStudioChanges,
-  triggerRemotePush,
   uploadAppointmentPhoto,
 } from './lib/repository';
-import {
-  initNativeIOS,
-  isNativeIOS,
-  syncAppointmentReminders,
-} from './lib/iosNotifications';
-import { formatTime12h } from './lib/scheduleUtils';
 import { AgendaView } from './components/AgendaView';
 import { AppointmentModal } from './components/AppointmentModal';
 import { ClientsView } from './components/ClientsView';
@@ -98,23 +91,13 @@ export function App() {
 
   useEffect(() => {
     refreshData(false);
-    initNativeIOS((title, body) => {
-      showToast(`${title}: ${body}`);
-    });
     const unsubscribe = subscribeToStudioChanges(() => {
       refreshData(true);
     });
     return () => {
       unsubscribe();
     };
-  }, [refreshData, showToast]);
-
-  // Keep native iPhone local reminders synced whenever appointments or clients change
-  useEffect(() => {
-    if (!loading) {
-      syncAppointmentReminders(appointments, clients);
-    }
-  }, [appointments, clients, loading]);
+  }, [refreshData]);
 
   // ---- Modal Openers ----
 
@@ -180,19 +163,6 @@ export function App() {
 
     notifyStudioSync('appointments');
     showToast(payload.id ? 'Cita actualizada' : 'Cita agendada correctamente');
-
-    // If created/updated from Web, notify registered iPhone via APNs Edge Function
-    if (!isNativeIOS() && !payload.id) {
-      const clientName =
-        newClient?.name ??
-        clients.find((c) => c.id === resolvedClientId)?.name ??
-        'Nueva clienta';
-      triggerRemotePush(
-        'Nueva cita agendada ✨',
-        `${clientName} · ${savedAppt.nailTypeName} (${savedAppt.date} a las ${formatTime12h(savedAppt.startTime)})`,
-        { appointmentId: savedAppt.id }
-      );
-    }
   };
 
   const handleDeleteAppointment = async (id: string) => {

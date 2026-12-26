@@ -691,39 +691,3 @@ export function subscribeToStudioChanges(
     }
   };
 }
-
-// ---- iOS APNs Push Token Registration & Remote Trigger ----
-
-export async function registerDeviceToken(
-  token: string,
-  deviceName = 'iPhone'
-): Promise<void> {
-  const sb = getSupabaseClient();
-  const now = new Date().toISOString();
-  const { error } = await sb.from('device_tokens').upsert(
-    {
-      token,
-      platform: 'ios',
-      device_name: deviceName,
-      is_active: true,
-      updated_at: now,
-    },
-    { onConflict: 'token' }
-  );
-  if (error) throw new Error(error.message);
-}
-
-export async function triggerRemotePush(
-  title: string,
-  body: string,
-  data?: Record<string, unknown>
-): Promise<void> {
-  const sb = getSupabaseClient();
-  try {
-    await sb.functions.invoke('send-ios-push', {
-      body: { title, body, data },
-    });
-  } catch {
-    // Non-blocking: push notifications shouldn't interrupt booking flow
-  }
-}
